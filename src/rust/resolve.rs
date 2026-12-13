@@ -107,53 +107,83 @@ pub fn agent_binary(agent: &str) -> Option<PathBuf> {
         }
     }
 
+    if let Some(dir) = std::env::var_os("CONDUCTOR_AGENT_BIN_DIR") {
+        let bundled = PathBuf::from(dir).join(agent);
+        if is_executable(&bundled) {
+            return Some(bundled);
+        }
+    }
     let support = paths::home().join("Library/Application Support");
-    let bundled_dir = std::env::var_os("CONDUCTOR_AGENT_BIN_DIR").map(PathBuf::from);
     let app_dir = std::env::var_os("CONDUCTOR_APP_DATA_DIR").map(PathBuf::from);
     for dir in [
-        bundled_dir,
-        app_dir.map(|p| p.join("bin")),
-        Some(support.join("com.conductor.app/bin")),
-        Some(support.join("com.conductor.app.hats/bin")),
+        app_dir,
+        Some(support.join("com.conductor.app")),
+        Some(support.join("com.conductor.app.hats")),
+        Some(support.join("com.conductor.dev")),
     ]
     .into_iter()
     .flatten()
     {
-        let bundled = dir.join(agent);
-        if is_executable(&bundled) {
-            return Some(bundled);
+        if let Some(binary) = managed_agent(&dir, agent) {
+            return Some(binary);
         }
     }
 
     which(agent)
 }
 
+/// Electron's binary manager installs agents in versioned directories. Prefer
+/// the vendor's stable launcher if present; otherwise choose the highest
+/// executable stable version numerically, not lexicographically.
+fn managed_agent(dir: &Path, agent: &str) -> Option<PathBuf> {
+    let bundled = dir.join("bin").join(agent);
+    if is_executable(&bundled) {
+        return Some(bundled);
+    }
+    std::fs::read_dir(dir.join("agent-binaries").join(agent))
+        .ok()?
+        .flatten()
+        .filter_map(|entry| {
+            let name = entry.file_name();
+            let version = stable_version(name.to_str()?)?;
+            let binary = entry.path().join(agent);
+            is_executable(&binary).then_some((version, binary))
+        })
+        .max_by_key(|(version, _)| *version)
+        .map(|(_, binary)| binary)
+}
+
+fn stable_version(name: &str) -> Option<[u64; 3]> {
+    let mut parts = name.split('.');
+    let version = [
+        parts.next()?.parse().ok()?,
+        parts.next()?.parse().ok()?,
+        parts.next()?.parse().ok()?,
+    ];
+    parts.next().is_none().then_some(version)
+}
+
 fn is_executable(path: &Path) -> bool {
     use std::os::unix::fs::PermissionsExt;
-    std::fs::metadata(path)
+    let executable = std::fs::metadata(path)
         .map(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
-        .unwrap_or(false)
+        .unwrap_or(false);
+    if !executable {
+        return false;
+    }
+    let same = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.canonicalize().ok())
+        .zip(path.canonicalize().ok())
+        .is_some_and(|(a, b)| a == b);
+    !same
 }
 
 /// Skips anything that resolves back to this binary, so a `hats` on `$PATH`
 /// named after the agent cannot make the router call itself.
 fn which(agent: &str) -> Option<PathBuf> {
-    let self_path = std::env::current_exe().ok();
     let path = std::env::var_os("PATH")?;
-    for dir in std::env::split_paths(&path) {
-        let candidate = dir.join(agent);
-        if !is_executable(&candidate) {
-            continue;
-        }
-        let same = self_path
-            .as_ref()
-            .and_then(|s| s.canonicalize().ok())
-            .zip(candidate.canonicalize().ok())
-            .map(|(a, b)| a == b)
-            .unwrap_or(false);
-        if !same {
-            return Some(candidate);
-        }
-    }
-    None
+    std::env::split_paths(&path)
+        .map(|dir| dir.join(agent))
+        .find(|candidate| is_executable(candidate))
 }
