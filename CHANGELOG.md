@@ -8,6 +8,14 @@ Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+- Add an Electron-specific archive patcher and native desktop bridge support,
+  retaining the Tauri path for older Conductor releases.
+- Build isolated Electron development copies with recalculated ASAR integrity
+  hashes, preserved entitlements, and staged replacement after verification.
+- Add Electron asset inspection, diagnostic script injection, revert and repatch.
+- Keep the Electron renderer sandbox, native permissions and minimum-version
+  checks unchanged; refresh patched copies with hats repatch.
+
 - Separate explicit chat pins from newly recorded spawn accounts. Preserve
   ambiguous legacy pins rather than silently moving conversations.
 - Scope routes by provider; keep legacy route rows readable.

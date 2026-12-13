@@ -224,6 +224,9 @@ pub fn inject(binary: &Path, pristine: &Path) -> Result<Vec<Report>, String> {
 /// installed application at runtime rather than carrying a copy. The repository
 /// is published, and the mark is not ours to redistribute.
 pub fn asset_bytes(app: &Path, pattern: &str) -> Result<Vec<u8>, String> {
+    if crate::electron::is_app(app) {
+        return crate::electron::asset_bytes(app, pattern);
+    }
     let macho = MachO::open(&binary_in(app))?;
     let asset = macho
         .assets()
@@ -238,6 +241,9 @@ pub fn asset_bytes(app: &Path, pattern: &str) -> Result<Vec<u8>, String> {
 }
 
 pub fn list(app: &Path, pattern: Option<&str>, dump: bool) -> Result<(), String> {
+    if crate::electron::is_app(app) {
+        return crate::electron::list(app, pattern, dump);
+    }
     let macho = MachO::open(&binary_in(app))?;
     let mut shown = 0;
     for asset in macho.assets() {

@@ -6,6 +6,10 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+#[path = "electron/signing.rs"]
+mod electron_signing;
+pub use electron_signing::{resign_electron_bundle, resign_electron_outer, verify_electron};
+
 fn run(cmd: &str, args: &[&str]) -> Result<Vec<u8>, String> {
     let out = Command::new(cmd)
         .args(args)

@@ -10,6 +10,12 @@ import { installMinimumVersionGuard } from "./compat.js";
 import { installSignInHandover } from "./signin.js";
 import { installUpdaterGuard } from "./updater.js";
 
-installMinimumVersionGuard();
-installUpdaterGuard();
-installSignInHandover();
+import { installElectronGuards } from "./electron-guard.js";
+
+if (window.__CONDUCTOR_DESKTOP_INTERNALS__) {
+  installElectronGuards();
+} else {
+  installMinimumVersionGuard();
+  installUpdaterGuard();
+  installSignInHandover();
+}

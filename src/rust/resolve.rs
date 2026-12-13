@@ -107,12 +107,19 @@ pub fn agent_binary(agent: &str) -> Option<PathBuf> {
         }
     }
 
-    let bundled_dir = std::env::var_os("CONDUCTOR_AGENT_BIN_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| paths::home().join("Library/Application Support/com.conductor.app/bin"));
-    let bundled = bundled_dir.join(agent);
-    if is_executable(&bundled) {
-        return Some(bundled);
+    let support = paths::home().join("Library/Application Support");
+    let bundled_dir = std::env::var_os("CONDUCTOR_AGENT_BIN_DIR").map(PathBuf::from);
+    let app_dir = std::env::var_os("CONDUCTOR_APP_DATA_DIR").map(PathBuf::from);
+    for dir in [
+        bundled_dir,
+        app_dir.map(|p| p.join("bin")),
+        Some(support.join("com.conductor.app.hats/bin")),
+        Some(support.join("com.conductor.app/bin")),
+    ].into_iter().flatten() {
+        let bundled = dir.join(agent);
+        if is_executable(&bundled) {
+            return Some(bundled);
+        }
     }
 
     which(agent)

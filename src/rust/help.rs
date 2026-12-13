@@ -48,8 +48,8 @@ The panel inside Conductor
                                      inject something else, for diagnosis
   revert [--app PATH]                restore the copy's original frontend
   repatch [--keep-app|--no-launch]   rebuild and re-inject after an update
-  assets [--app PATH] [PATTERN]      list the frontend assets in a binary
-  assets --dump PATTERN              print one asset decompressed, for diagnosis
+  assets [--app PATH] [PATTERN]      list the frontend assets in an app
+  assets --dump PATTERN              print one asset, for diagnosis
   verify [--app PATH]                check a patched copy end to end
   signin [--restore]                 sign the copy in to Conductor
   debug [on|off|status|read|clear]   record what the panel resolved, for diagnosis
@@ -66,8 +66,8 @@ Routing
 
 Patching rewrites a signed application, so it works on a copy by default:
   {DEV_APP}
-Passing --i-know allows patching {REAL_APP}, which costs it notarization and
-its keychain access.",
+For Tauri only, --i-know allows patching {REAL_APP}, which costs it notarization
+and keychain access. Electron requires an isolated copy.",
         env!("CARGO_PKG_VERSION")
     );
 }

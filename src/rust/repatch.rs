@@ -17,13 +17,14 @@ use std::process::Command;
 
 use crate::{devapp, patch};
 
-const LEAKED: [&str; 6] = [
+const LEAKED: [&str; 7] = [
     "CONDUCTOR_ACCOUNTS_ROUTING",
     "CONDUCTOR_ACCOUNTS_DEPTH",
     "CONDUCTOR_WORKSPACE_PATH",
     "CONDUCTOR_ROOT_PATH",
     "CONDUCTOR_ACCOUNT",
     "CLAUDE_CONFIG_DIR",
+    "CODEX_HOME",
 ];
 
 pub struct Options {
@@ -44,7 +45,14 @@ pub fn run(opts: &Options) -> Result<(), String> {
             opts.src.display()
         ));
     }
-    if let Some(pid) = own_ancestor(&opts.app.join("Contents/MacOS/")) {
+    crate::guard(&opts.app, false)?;
+    if opts.app.is_symlink() {
+        return Err("refusing to repatch a symlinked application".into());
+    }
+    if opts.app.exists() && devapp::bundle_id(&opts.app).as_deref() == Some("com.conductor.app") {
+        return Err("refusing to quit or replace production Conductor".into());
+    }
+    if let Some(pid) = own_ancestor(&opts.app.join("Contents/")) {
         return Err(format!(
             "refusing: this is running inside {} (pid {pid}).\n\
              Quitting it would kill the agent asking for the rebuild. Run this \
@@ -57,9 +65,11 @@ pub fn run(opts: &Options) -> Result<(), String> {
     quit(&opts.app);
 
     if opts.rebuild {
-        println!("==> Dropping the stale UI backup");
-        let backup = patch::backup_path(&opts.app);
-        let _ = std::fs::remove_file(&backup);
+        if !crate::electron::is_app(&opts.src) {
+            println!("==> Dropping the stale UI backup");
+            let backup = patch::backup_path(&opts.app);
+            let _ = std::fs::remove_file(&backup);
+        }
 
         println!("==> Rebuilding the copy from the current Conductor");
         devapp::build(&devapp::Options {
@@ -123,7 +133,11 @@ fn scrubbed_launch(app: &Path) -> String {
 /// Nothing is resolved by name or identifier now. The process list is read, and
 /// only processes whose executable is inside this bundle are signalled.
 fn quit(app: &Path) {
-    let inner = app.join("Contents/MacOS/");
+    let inner = if crate::electron::is_app(app) {
+        app.join("Contents/")
+    } else {
+        app.join("Contents/MacOS/")
+    };
     let mut pids = pids_under(&inner);
     if pids.is_empty() {
         println!("    not running");

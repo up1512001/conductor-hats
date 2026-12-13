@@ -5,16 +5,24 @@
 
 const CLI = "$HOME/.conductor-accounts/bin/hats";
 
-interface TauriInternals {
+export interface DesktopInternals {
   invoke?: (
     cmd: string,
-    args: Record<string, unknown>
-  ) => Promise<{ code?: number; stdout?: string; stderr?: string }>;
+    args?: Record<string, unknown>,
+    options?: unknown
+  ) => Promise<unknown>;
+}
+
+interface ShellResult {
+  code?: number;
+  stdout?: string;
+  stderr?: string;
 }
 
 declare global {
   interface Window {
-    __TAURI_INTERNALS__?: TauriInternals;
+    __TAURI_INTERNALS__?: DesktopInternals;
+    __CONDUCTOR_DESKTOP_INTERNALS__?: DesktopInternals;
     __conductorHats?: { version: string };
     __conductorHatsDebug?: boolean;
   }
@@ -27,17 +35,22 @@ export function log(...parts: unknown[]): void {
 }
 
 export function sh(command: string): Promise<string> {
-  const internals = window.__TAURI_INTERNALS__;
+  const electron = window.__CONDUCTOR_DESKTOP_INTERNALS__;
+  const internals = electron ?? window.__TAURI_INTERNALS__;
   if (!internals || !internals.invoke) {
-    return Promise.reject(new Error("no Tauri bridge"));
+    return Promise.reject(new Error("no Conductor desktop bridge"));
   }
-  return internals
-    .invoke("execute_shell_command", { shell: "/bin/zsh", command, noRcs: true })
-    .then((r) => {
-      if (r && r.code !== 0) {
-        throw new Error((r.stderr || "").trim() || "exit " + r.code);
+  const args = electron
+    ? { shell: "bash", command }
+    : { shell: "/bin/zsh", command, noRcs: true };
+  return Promise.resolve()
+    .then(() => internals.invoke!("execute_shell_command", args))
+    .then((result) => {
+      const r = result as ShellResult | null;
+      if (!r || r.code !== 0) {
+        throw new Error((r?.stderr || "").trim() || "exit " + (r?.code ?? "unknown"));
       }
-      return ((r && r.stdout) || "").trim();
+      return (r.stdout || "").trim();
     });
 }
 

@@ -87,6 +87,9 @@ fn starts_with_at(data: &[u8], at: usize, what: &[u8]) -> bool {
 }
 
 pub fn build(opts: &Options) -> Result<(), String> {
+    if crate::electron::is_app(&opts.src) {
+        return crate::electron::build(opts);
+    }
     let new_id = opts.id.as_bytes();
     if new_id.len() != OLD_ID.len() {
         return Err(format!(
@@ -243,7 +246,7 @@ pub fn url_scheme(app: &Path) -> Option<String> {
     )
 }
 
-fn plist_get(plist: &Path, key: &str) -> Option<String> {
+pub(crate) fn plist_get(plist: &Path, key: &str) -> Option<String> {
     let out = Command::new("/usr/libexec/PlistBuddy")
         .arg("-c")
         .arg(format!("Print :{key}"))
@@ -255,7 +258,7 @@ fn plist_get(plist: &Path, key: &str) -> Option<String> {
         .then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
 }
 
-fn plist_set(plist: &Path, key: &str, value: &str) -> Result<(), String> {
+pub(crate) fn plist_set(plist: &Path, key: &str, value: &str) -> Result<(), String> {
     let ok = Command::new("/usr/libexec/PlistBuddy")
         .arg("-c")
         .arg(format!("Set :{key} {value}"))

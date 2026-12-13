@@ -21,7 +21,7 @@ function command(url: string): string {
   return decodeURIComponent(url.slice(url.lastIndexOf("/") + 1));
 }
 
-function opensSignIn(body: string): boolean {
+export function opensSignIn(body: string): boolean {
   try {
     const args = JSON.parse(body) as { url?: unknown };
     return typeof args?.url === "string" && decodeURIComponent(args.url).includes(SIGN_IN);
@@ -30,7 +30,7 @@ function opensSignIn(body: string): boolean {
   }
 }
 
-function quietly(args: string): Promise<void> {
+export function quietly(args: string): Promise<void> {
   return acct(args).then(
     () => undefined,
     (e: unknown) => console.warn("[hats] signin " + args + " failed:", e)

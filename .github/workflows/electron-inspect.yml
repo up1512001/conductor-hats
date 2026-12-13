@@ -1,45 +1,95 @@
-name: inspect Conductor Electron release
+name: Electron compatibility
 
 on:
   push:
     branches: [ feat/electron-compatibility ]
+  pull_request:
     paths:
-      - .github/workflows/electron-inspect.yml
-      - tools/inspect-electron.mjs
+      - 'src/rust/**'
+      - 'src/panel/**'
+      - 'tools/**'
+      - '.github/workflows/electron-inspect.yml'
+      - 'Cargo.*'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  inspect:
+  checks:
     runs-on: macos-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
+        with:
+          version: 11.22.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - name: Build and check the panel
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm typecheck
+          pnpm build
+          pnpm verify
+      - name: Rust formatting
+        id: fmt
+        run: cargo fmt --all -- --check
+      - name: Clippy
+        if: success() || steps.fmt.outcome == 'failure'
+        run: cargo clippy --all-targets --all-features -- -D warnings
+      - name: Regression tests
+        if: success() || steps.fmt.outcome == 'failure'
+        run: cargo test --all
+      - name: Release build
+        if: success() || steps.fmt.outcome == 'failure'
+        run: cargo build --release
       - name: Download and verify official arm64 release
+        if: success() || steps.fmt.outcome == 'failure'
         env:
           ASSET: https://cdn.crabnebula.app/asset/01M9KKZX1QRNYXVWGDVBNA42EK
           SHA256: 84d33fa05c12a8cc12863eab7df6361b8b8b5ee1be89ccad53dfc77fdc2b9cca
         run: |
           curl --fail --location --retry 3 --max-time 300 "$ASSET" -o "$RUNNER_TEMP/conductor.tar.gz"
           printf '%s  %s\n' "$SHA256" "$RUNNER_TEMP/conductor.tar.gz" | shasum -a 256 -c -
-          file "$RUNNER_TEMP/conductor.tar.gz"
-      - name: Inspect packaged Electron app without launching
-        run: |
-          mkdir -p "$RUNNER_TEMP/conductor-mount"
-          tar -xzf "$RUNNER_TEMP/conductor.tar.gz" -C "$RUNNER_TEMP/conductor-mount"
-          APP="$(find "$RUNNER_TEMP/conductor-mount" -maxdepth 3 -name Conductor.app -type d -print -quit)"
+          mkdir -p "$RUNNER_TEMP/conductor-reference"
+          tar -xzf "$RUNNER_TEMP/conductor.tar.gz" -C "$RUNNER_TEMP/conductor-reference"
+          APP="$(find "$RUNNER_TEMP/conductor-reference" -maxdepth 3 -name Conductor.app -type d -print -quit)"
           test -n "$APP"
-          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Contents/Info.plist"
-          /usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Contents/Info.plist"
-          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist"
-          /usr/libexec/PlistBuddy -c 'Print :ElectronAsarIntegrity' "$APP/Contents/Info.plist" || true
-          /usr/libexec/PlistBuddy -c 'Print :CFBundleURLTypes' "$APP/Contents/Info.plist" || true
-          ls -la "$APP/Contents/Resources/bin"
-          for helper in "$APP"/Contents/Frameworks/*.app; do
-            /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$helper/Contents/Info.plist"
-          done
-          codesign -d --entitlements - --xml "$APP" 2>/dev/null
-          codesign --verify --strict "$APP"
-          node tools/inspect-electron.mjs "$APP/Contents/Resources/app.asar"
+          printf 'REFERENCE_APP=%s\n' "$APP" >> "$GITHUB_ENV"
+      - name: Patch and verify the official release
+        if: success() || steps.fmt.outcome == 'failure'
+        env:
+          CONDUCTOR_ACCOUNTS_ROOT: ${{ runner.temp }}/hats-electron-test
+        run: |
+          set -euo pipefail
+          HATS="$PWD/target/release/hats"
+          test -x "$HATS"
+          DEV="$RUNNER_TEMP/Conductor Dev.app"
+          ARCHIVE="$REFERENCE_APP/Contents/Resources/app.asar"
+          BEFORE="$(shasum -a 256 "$ARCHIVE")"
+          "$HATS" dev-app --src "$REFERENCE_APP" --app "$DEV"
+          "$HATS" patch --app "$DEV"
+          "$HATS" verify --app "$DEV"
+          "$HATS" assets --app "$DEV" --dump /hats-panel.js > "$RUNNER_TEMP/panel.js"
+          node --check "$RUNNER_TEMP/panel.js"
+          "$HATS" assets --app "$DEV" --dump /hats-guard.js > "$RUNNER_TEMP/guard.js"
+          node --check "$RUNNER_TEMP/guard.js"
+          "$HATS" patch --app "$DEV"
+          "$HATS" verify --app "$DEV"
+          "$HATS" revert --app "$DEV"
+          if "$HATS" verify --app "$DEV"; then exit 1; fi
+          "$HATS" repatch --src "$REFERENCE_APP" --app "$DEV" --keep-app --no-launch
+          "$HATS" verify --app "$DEV"
+          printf '%s\n' 'void 0;' > "$RUNNER_TEMP/diagnostic.js"
+          "$HATS" patch --app "$DEV" --script "$RUNNER_TEMP/diagnostic.js"
+          "$HATS" revert --app "$DEV"
+          "$HATS" patch --app "$DEV"
+          "$HATS" verify --app "$DEV"
+          test "$BEFORE" = "$(shasum -a 256 "$ARCHIVE")"
+          codesign --verify --strict "$REFERENCE_APP"
