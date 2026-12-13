@@ -19,6 +19,7 @@ use crate::{devapp, patch};
 use archive::Archive;
 
 pub use bundle::{build, rebuild};
+pub(crate) use bundle::{ensure_stopped, stage_copy};
 pub(crate) use scripts::patch_scripts;
 
 /// The native Electron server supplies the same identity to its child agents.

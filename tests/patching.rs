@@ -221,3 +221,31 @@ fn unsupported_shared_mode_never_silently_creates_an_isolated_copy() {
         );
     }
 }
+
+#[test]
+fn legacy_dev_app_force_never_replaces_the_source_or_an_unknown_bundle() {
+    let s = Sandbox::new();
+    let stock = s.path("Stock.app");
+    let unrelated = s.path("Unrelated.app");
+    for app in [&stock, &unrelated] {
+        std::fs::create_dir_all(app).unwrap();
+        std::fs::write(app.join("keep"), "original").unwrap();
+    }
+    let source = stock.to_string_lossy();
+    for destination in [&stock, &unrelated] {
+        s.hats(&[
+            "dev-app",
+            "--src",
+            &source,
+            "--app",
+            &destination.to_string_lossy(),
+            "--force",
+        ])
+        .failed()
+        .says("refusing");
+        assert_eq!(
+            std::fs::read_to_string(destination.join("keep")).unwrap(),
+            "original"
+        );
+    }
+}

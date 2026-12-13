@@ -89,11 +89,21 @@ pub fn transaction(
     app: &Path,
     change: impl FnOnce(&Path) -> Result<(), String>,
 ) -> Result<(), String> {
-    let stage = Stage::new(app)?;
+    stage_copy(app, app, change)
+}
+
+/// Stage a replacement from a separate source before swapping the destination.
+pub(crate) fn stage_copy(
+    src: &Path,
+    dst: &Path,
+    change: impl FnOnce(&Path) -> Result<(), String>,
+) -> Result<(), String> {
+    let stage = Stage::new(dst)?;
     let staged = stage.0.join("Conductor Dev.app");
-    copy(app, &staged)?;
+    copy(src, &staged)?;
     change(&staged)?;
-    swap(&stage, &staged, app)
+    ensure_stopped(dst)?;
+    swap(&stage, &staged, dst)
 }
 
 pub fn build(opts: &devapp::Options) -> Result<(), String> {
