@@ -46,6 +46,7 @@ The panel inside Conductor
   patch [--app PATH] [--i-know]      inject the account panel into it
   patch --script FILE [--asset KEY] [--prepend]
                                      inject something else, for diagnosis
+  patch --with-panel --script FILE   keep the normal Electron panel as well
   revert [--app PATH]                restore the copy's original frontend
   repatch [--keep-app|--no-launch]   rebuild and re-inject after an update
   assets [--app PATH] [PATTERN]      list the frontend assets in an app

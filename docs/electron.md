@@ -42,7 +42,8 @@ notarized. Back up the development copy before experimenting.
 `hats revert` restores its isolated frontend, `hats repatch` rebuilds it from
 the current production release, and `hats assets` reads renderer assets.
 Electron diagnostic script edits target a packed renderer JavaScript asset.
-The normal panel uses the same UI and CLI as Tauri. Some authentication and
+Use `patch --with-panel --script FILE` to retain the normal panel and guard
+when running diagnostics. The normal panel uses the same UI and CLI as Tauri. Some authentication and
 backend behaviors require live testing with a real account.
 
 The Electron compatibility workflow checks the pinned official 0.105.0 ARM64

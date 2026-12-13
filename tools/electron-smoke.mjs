@@ -1,6 +1,6 @@
 /** Generate a diagnostic renderer probe for the isolated, signed-out CI copy.
- * It uses the vendor's existing bridge, touches only a temporary marker and
- * never requests credentials, network access, a debugger or new permissions.
+ * It uses the vendor's existing bridge, touches only temporary status markers
+ * and never requests credentials, a debugger or new permissions.
  */
 
 const marker = process.argv[2];
@@ -8,10 +8,19 @@ if (!marker || !marker.startsWith("/") || marker.includes("\n")) {
   throw new Error("expected an absolute marker path");
 }
 
-const quote = (value) => "'" + value.replaceAll("'", "'\\''") + "'";
-const command = "printf '%s\\n' hats-electron-smoke-ok > " + quote(marker);
 console.log(
-  "(" + (async function smoke(command) {
+  "(" + (async function smoke(marker) {
+    const quote = (value) => "'" + value.replaceAll("'", "'\\''") + "'";
+    const bridge = window.__CONDUCTOR_DESKTOP_INTERNALS__;
+    if (!bridge || typeof bridge.invoke !== "function") {
+      throw new Error("Hats Electron smoke: missing desktop invoke bridge");
+    }
+    const stage = async (name) => {
+      const command = "printf '%s\\n' " + quote(name) + " > " + quote(marker);
+      const result = await bridge.invoke("execute_shell_command", { shell: "bash", command });
+      if (result?.code !== 0) throw new Error("Hats Electron smoke: shell command failed");
+      console.info("Hats Electron smoke: " + name);
+    };
     const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     const until = async (predicate, timeout, description) => {
       const end = Date.now() + timeout;
@@ -22,22 +31,36 @@ console.log(
       }
       throw new Error("Hats Electron smoke: " + description);
     };
-    const bridge = window.__CONDUCTOR_DESKTOP_INTERNALS__;
-    if (!bridge || typeof bridge.invoke !== "function") {
-      throw new Error("Hats Electron smoke: missing desktop invoke bridge");
-    }
-    await until(() => window.__conductorHats && document.getElementById("cma-style")?.sheet,
-      30000, "panel or styles not loaded");
-    const trigger = await until(() => document.getElementById("cma-toolbar-btn") ||
-      document.getElementById("cma-chip"), 30000, "account control not mounted");
-    await until(() => !trigger.hidden && trigger.isConnected, 10000, "account control hidden");
+    await stage("bridge-ok");
+    await until(() => window.__conductorHats &&
+      document.querySelector('script[src="/hats-panel.js"]') &&
+      document.querySelector('script[src="/hats-guard.js"]') &&
+      document.getElementById("cma-style")?.sheet,
+      30000, "installed panel or styles not loaded");
+    await stage("panel-loaded");
+    const trigger = await until(() => {
+      const node = document.getElementById("cma-toolbar-btn") ||
+        document.getElementById("cma-chip");
+      return node && !node.hidden && node.isConnected && node;
+    }, 30000, "account control not mounted");
     trigger.click();
-    await until(() => {
-      const panel = document.querySelector(".cma-panel");
-      return panel && panel.querySelectorAll("button.cma-card").length >= 3 &&
-        /Claude/i.test(panel.textContent || "") && /Codex/i.test(panel.textContent || "");
+    const panel = await until(() => {
+      const node = document.querySelector(".cma-panel");
+      return node && node.querySelectorAll("button.cma-card").length >= 3 &&
+        /Claude/i.test(node.textContent || "") && /Codex/i.test(node.textContent || "") && node;
     }, 15000, "provider menu did not load");
-    const result = await bridge.invoke("execute_shell_command", { shell: "bash", command });
-    if (result?.code !== 0) throw new Error("Hats Electron smoke: shell command failed");
-  }).toString() + ")(" + JSON.stringify(command) + ").catch(error => console.error(error));"
+    await stage("providers-loaded");
+    for (const provider of ["Claude Code", "Codex"]) {
+      const card = Array.from(panel.querySelectorAll("button.cma-card"))
+        .find(node => node.querySelector(".cma-name")?.textContent === provider);
+      if (!card) throw new Error("Hats Electron smoke: missing provider " + provider);
+      card.click();
+      await until(() => panel.querySelector(".cma-title")?.textContent.includes(provider) &&
+        panel.querySelector("button.cma-add"), 3000, "provider view did not load");
+      panel.querySelector("button.cma-back").click();
+      await until(() => panel.querySelectorAll("button.cma-card").length >= 3,
+        3000, "provider back navigation failed");
+    }
+    await stage("hats-electron-smoke-ok");
+  }).toString() + ")(" + JSON.stringify(marker) + ").catch(error => console.error(error));"
 );

@@ -106,31 +106,32 @@ jobs:
           DEV="$RUNNER_TEMP/Conductor Dev.app"
           export CONDUCTOR_ACCOUNTS_ROOT="$HOME/.conductor-accounts"
           "$HATS" install
-          "$HATS" guard > "$RUNNER_TEMP/hats-smoke.js"
-          "$HATS" panel >> "$RUNNER_TEMP/hats-smoke.js"
-          printf '\n;\n' >> "$RUNNER_TEMP/hats-smoke.js"
           MARKER="$RUNNER_TEMP/hats-electron-smoke.ok"
-          node tools/electron-smoke.mjs "$MARKER" >> "$RUNNER_TEMP/hats-smoke.js"
-          "$HATS" patch --app "$DEV" --prepend --script "$RUNNER_TEMP/hats-smoke.js"
+          node tools/electron-smoke.mjs "$MARKER" > "$RUNNER_TEMP/hats-smoke.js"
+          node --check "$RUNNER_TEMP/hats-smoke.js"
+          "$HATS" patch --app "$DEV" --with-panel --prepend --script "$RUNNER_TEMP/hats-smoke.js"
+          "$HATS" verify --app "$DEV"
           EXECUTABLE="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$DEV/Contents/Info.plist")"
           env -i HOME="$HOME" USER="$USER" LOGNAME="$USER" SHELL=/bin/bash \
             PATH="/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin" TMPDIR="$RUNNER_TEMP" \
-            CONDUCTOR_ACCOUNTS_ROOT="$CONDUCTOR_ACCOUNTS_ROOT" \
+            CONDUCTOR_ACCOUNTS_ROOT="$CONDUCTOR_ACCOUNTS_ROOT" ELECTRON_ENABLE_LOGGING=1 \
             "$DEV/Contents/MacOS/$EXECUTABLE" > "$RUNNER_TEMP/hats-electron-launch.log" 2>&1 &
           APP_PID=$!
           trap 'kill -TERM "$APP_PID" 2>/dev/null || true; wait "$APP_PID" 2>/dev/null || true' EXIT
-          for n in $(seq 1 90); do
-            if test -f "$MARKER"; then
+          for n in $(seq 1 100); do
+            if test "$(cat "$MARKER" 2>/dev/null || true)" = hats-electron-smoke-ok; then
               break
             fi
             kill -0 "$APP_PID" || { echo "Electron exited before the renderer probe completed"; tail -n 80 "$RUNNER_TEMP/hats-electron-launch.log"; exit 1; }
             sleep 1
           done
-          if ! test -f "$MARKER"; then
+          if ! test "$(cat "$MARKER" 2>/dev/null || true)" = hats-electron-smoke-ok; then
+            echo "Renderer smoke last stage: $(cat "$MARKER" 2>/dev/null || echo not-started)"
             tail -n 80 "$RUNNER_TEMP/hats-electron-launch.log"
             exit 1
           fi
-          test "$(cat "$MARKER")" = hats-electron-smoke-ok
+          test -d "$HOME/Library/Application Support/com.conductor.app.hats"
+          test ! -e "$HOME/Library/Application Support/com.conductor.app"
           kill -TERM "$APP_PID" 2>/dev/null || true
           wait "$APP_PID" 2>/dev/null || true
           trap - EXIT

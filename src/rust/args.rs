@@ -10,6 +10,7 @@ use crate::{DEV_APP, DEV_ID, REAL_APP};
 pub(crate) struct Args {
     pub dump: bool,
     pub prepend: bool,
+    pub with_panel: bool,
     pub asset: Option<String>,
     pub scripts: Vec<(Option<String>, bool, PathBuf)>,
     pub app: PathBuf,
@@ -29,6 +30,7 @@ pub(crate) fn parse(rest: &[String]) -> Args {
         id: std::env::var("CONDUCTOR_DEV_ID").unwrap_or_else(|_| DEV_ID.into()),
         dump: false,
         prepend: false,
+        with_panel: false,
         asset: None,
         scripts: Vec::new(),
         i_know: false,
@@ -42,6 +44,7 @@ pub(crate) fn parse(rest: &[String]) -> Args {
         match a.as_str() {
             "--dump" => args.dump = true,
             "--prepend" => args.prepend = true,
+            "--with-panel" => args.with_panel = true,
             "--script" => {
                 if let Some(v) = it.next() {
                     args.scripts

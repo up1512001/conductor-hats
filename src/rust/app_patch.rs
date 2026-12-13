@@ -61,7 +61,11 @@ pub(crate) fn cmd_patch_app(app: &Path, i_know: bool) -> Result<(), String> {
 /// paints nothing: a no-op script says whether the injection itself is at fault,
 /// and a reporter injected into the entry module says what the frontend threw.
 pub(crate) fn cmd_patch(args: &Args) -> Result<(), String> {
-    if electron::is_app(&args.app) && !args.scripts.is_empty() {
+    let is_electron = electron::is_app(&args.app);
+    if args.with_panel && (!is_electron || args.scripts.is_empty()) {
+        return Err("--with-panel requires an Electron copy and --script".into());
+    }
+    if is_electron && !args.scripts.is_empty() {
         return electron::patch_scripts(args);
     }
     if args.scripts.is_empty() {
