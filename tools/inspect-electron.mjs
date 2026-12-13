@@ -101,6 +101,45 @@ try {
       console.log("html scripts", path, JSON.stringify(scripts));
     }
   }
+  const structural = {
+    "main.cjs": [
+      "function resolveIdentity", "function readIdentity", "function packagedIdentity",
+      "var identity =", "const identity =", "function getAppIdentity", "function resolveAppIdentity",
+      "function createIdentity", "function buildIdentity", "function identityFor",
+      "function installIpc", "var APP_ORIGIN_URL", "var IPC_INVOKE",
+      "function nativeServerEnv", "function systemDirs", "function createPaths",
+      "function frontendSource", "function resolveChannel", "function distributionChannel",
+    ],
+    "preload.cjs": [
+      "function installDesktopBridge", "function readBootstrap", "var IPC_INVOKE",
+      "exposeInMainWorld", "__TAURI_INTERNALS__", "__TAURI__", "__CONDUCTOR", "contextBridge",
+    ],
+    "frontend/assets/main-DcdccCQA.js": [
+      "__TAURI_INTERNALS__", "__TAURI__", "__CONDUCTOR", "window.conductor",
+      "window.desktop", "window.electron", "execute_shell_command",
+    ],
+  };
+  for (const [path, needles] of Object.entries(structural)) {
+    const source = read(path);
+    for (const needle of needles) {
+      const at = source.indexOf(needle);
+      if (at < 0) continue;
+      const end = Math.min(source.length, at + (path === "main.cjs" || needle === "function installDesktopBridge" ? 1250 : 300));
+      const snippet = source.slice(at, end).replace(/[\r\n]+/g, " ");
+      console.log("structure", path, needle, JSON.stringify(snippet));
+    }
+  }
+  const html = read("frontend/index.html");
+  console.log("html shape", JSON.stringify({
+    head: html.includes("</head>"),
+    body: html.includes("</body>"),
+    cspMeta: /Content-Security-Policy/i.test(html),
+  }));
+  const entriesForIdentity = ["main.cjs", "preload.cjs", "frontend/index.html"];
+  for (const path of entriesForIdentity) {
+    const item = entries.get(path);
+    console.log("integrity metadata", path, JSON.stringify(item.integrity));
+  }
 } finally {
   closeSync(fd);
 }
