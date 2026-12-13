@@ -31,10 +31,10 @@ pub(crate) fn readable(path: &Path) -> bool {
     if !std::fs::symlink_metadata(path).is_ok_and(|meta| meta.is_file() && meta.nlink() == 1) {
         return false;
     }
-    ["db-wal", "db-shm", "db-journal"]
-        .iter()
-        .all(|ext| match std::fs::symlink_metadata(path.with_extension(ext)) {
+    ["db-wal", "db-shm", "db-journal"].iter().all(|ext| {
+        match std::fs::symlink_metadata(path.with_extension(ext)) {
             Ok(meta) => meta.is_file() && meta.nlink() == 1,
             Err(error) => error.kind() == std::io::ErrorKind::NotFound,
-        })
+        }
+    })
 }

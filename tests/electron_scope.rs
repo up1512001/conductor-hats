@@ -137,12 +137,11 @@ fn isolated_database_aliases_never_resolve_stock_workspaces() {
     database(&s, "com.conductor.app.hats", "development");
     let journal = dev.with_extension("db-wal");
     std::os::unix::fs::symlink(&prod, &journal).unwrap();
-    assert!(
-        s.hats_env(&["workspaces"], &selected)
-            .ok()
-            .stdout
-            .is_empty()
-    );
+    assert!(s
+        .hats_env(&["workspaces"], &selected)
+        .ok()
+        .stdout
+        .is_empty());
     std::fs::remove_file(&journal).unwrap();
     s.hats_env(&["workspaces"], &selected)
         .ok()

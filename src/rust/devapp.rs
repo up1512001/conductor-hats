@@ -92,7 +92,9 @@ pub fn build(opts: &Options) -> Result<(), String> {
         return crate::electron::build(opts);
     }
     if opts.mode == crate::electron::DataMode::Shared {
-        return Err("shared-data mode requires the pinned Electron release; no application changed".into());
+        return Err(
+            "shared-data mode requires the pinned Electron release; no application changed".into(),
+        );
     }
     let new_id = opts.id.as_bytes();
     if new_id.len() != OLD_ID.len() {

@@ -32,7 +32,9 @@ pub(super) fn prepare(stock: &Path) -> Result<(), String> {
         return Err("shared-data mode supports Apple Silicon macOS only".into());
     }
     super::ensure_stopped(stock)?;
-    let home = crate::paths::home().canonicalize().map_err(|e| e.to_string())?;
+    let home = crate::paths::home()
+        .canonicalize()
+        .map_err(|e| e.to_string())?;
     let db = home.join("Library/Application Support/com.conductor.app/conductor.db");
     crate::workspace_snapshot::offline(&db)
 }

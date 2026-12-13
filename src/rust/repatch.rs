@@ -80,7 +80,9 @@ pub fn run(opts: &Options) -> Result<(), String> {
         return Err("changing data mode requires a rebuild; omit --keep-app".into());
     }
     if opts.mode == crate::electron::DataMode::Shared && !crate::electron::is_app(&opts.src) {
-        return Err("shared-data mode requires the pinned Electron release; no application changed".into());
+        return Err(
+            "shared-data mode requires the pinned Electron release; no application changed".into(),
+        );
     }
     if existing_mode == crate::electron::DataMode::Shared
         || opts.mode == crate::electron::DataMode::Shared

@@ -59,8 +59,12 @@ fn shared_native_data_round_trip() {
     let app = copy.to_str().unwrap();
     ok(&home, &["install"]);
     for agent in ["claude", "codex"] {
-        std::fs::create_dir_all(home.join(".conductor-accounts").join(agent).join("smoke-profile"))
-            .unwrap();
+        std::fs::create_dir_all(
+            home.join(".conductor-accounts")
+                .join(agent)
+                .join("smoke-profile"),
+        )
+        .unwrap();
     }
     ok(&home, &["dev-app", "--shared", "--src", src, "--app", app]);
     ok(&home, &["patch", "--app", app]);
@@ -77,10 +81,38 @@ fn shared_native_data_round_trip() {
     println!("Shared CLI retains the original signed native executable");
 
     ok(&home, &["revert", "--app", app]);
-    assert!(!hats(&home, &["repatch", "--isolated", "--keep-app", "--no-launch", "--src", src, "--app", app]).status.success());
-    ok(&home, &["repatch", "--keep-app", "--no-launch", "--src", src, "--app", app]);
+    assert!(!hats(
+        &home,
+        &[
+            "repatch",
+            "--isolated",
+            "--keep-app",
+            "--no-launch",
+            "--src",
+            src,
+            "--app",
+            app
+        ]
+    )
+    .status
+    .success());
+    ok(
+        &home,
+        &[
+            "repatch",
+            "--keep-app",
+            "--no-launch",
+            "--src",
+            src,
+            "--app",
+            app,
+        ],
+    );
     assert!(ok(&home, &["verify", "--app", app]).contains("data mode: shared"));
-    ok(&home, &["repatch", "--no-launch", "--src", src, "--app", app]);
+    ok(
+        &home,
+        &["repatch", "--no-launch", "--src", src, "--app", app],
+    );
     assert!(ok(&home, &["verify", "--app", app]).contains("data mode: shared"));
 
     let held = std::fs::File::open(&db).unwrap();
@@ -104,15 +136,34 @@ fn shared_native_data_round_trip() {
         .unwrap();
     assert!(generated.status.success());
     std::fs::write(&script, generated.stdout).unwrap();
-    ok(&home, &["patch", "--app", app, "--with-panel", "--prepend", "--script", script.to_str().unwrap()]);
+    ok(
+        &home,
+        &[
+            "patch",
+            "--app",
+            app,
+            "--with-panel",
+            "--prepend",
+            "--script",
+            script.to_str().unwrap(),
+        ],
+    );
     assert!(ok(&home, &["verify", "--app", app]).contains("data mode: shared"));
 
     let mut original = spawn(&stock, &home, "original-first");
     wait_for_database(&stock, &db, &mut original);
     let asar = copy.join("Contents/Resources/app.asar");
     let before = super::archive::sha256(&std::fs::read(&asar).unwrap()).unwrap();
-    assert!(!hats(&home, &["dev-app", "--shared", "--force", "--src", src, "--app", app]).status.success());
-    assert_eq!(super::archive::sha256(&std::fs::read(&asar).unwrap()).unwrap(), before);
+    assert!(!hats(
+        &home,
+        &["dev-app", "--shared", "--force", "--src", src, "--app", app]
+    )
+    .status
+    .success());
+    assert_eq!(
+        super::archive::sha256(&std::fs::read(&asar).unwrap()).unwrap(),
+        before
+    );
     rejected(&stock, &copy, &db, &home, "copy-rejected");
     stop_and_wait(&stock, &db, original);
 
@@ -139,9 +190,23 @@ fn shared_native_data_round_trip() {
         .iter()
         .any(|row| row["local_id"] == id && row["name"] == "Existing workspace"));
     let stock_db_hash = super::archive::sha256(&std::fs::read(&db).unwrap()).unwrap();
-    ok(&home, &["repatch", "--isolated", "--no-launch", "--src", src, "--app", app]);
+    ok(
+        &home,
+        &[
+            "repatch",
+            "--isolated",
+            "--no-launch",
+            "--src",
+            src,
+            "--app",
+            app,
+        ],
+    );
     assert!(ok(&home, &["verify", "--app", app]).contains("data mode: isolated"));
-    assert_eq!(super::archive::sha256(&std::fs::read(&db).unwrap()).unwrap(), stock_db_hash);
+    assert_eq!(
+        super::archive::sha256(&std::fs::read(&db).unwrap()).unwrap(),
+        stock_db_hash
+    );
     sign::verify(&stock).unwrap();
     println!("Offline metadata snapshot read the actual vendor-created database");
     println!("Public shared CLI, signed native backend, renderer and mode switching passed");
