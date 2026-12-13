@@ -99,6 +99,7 @@ jobs:
           APP="$(find "$RUNNER_TEMP/conductor-reference" -maxdepth 3 -name Conductor.app -type d -print -quit)"
           test -n "$APP"
           printf 'REFERENCE_APP=%s\n' "$APP" >> "$GITHUB_ENV"
+          node tools/inspect-electron.mjs "$APP/Contents/Resources/app.asar" --layout-only
       - name: Patch and verify the official release
         if: success() || steps.fmt.outcome == 'failure'
         run: |

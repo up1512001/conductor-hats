@@ -44,6 +44,28 @@ try {
     return data.toString("utf8");
   }
 
+  if (process.argv.includes("--layout-only")) {
+    const main = read("main.cjs");
+    const find = (pattern) => [...main.matchAll(pattern)].map(match => match.index);
+    const routes = new Set();
+    for (const path of entries.keys()) {
+      if (!path.startsWith("frontend/assets/") || !path.endsWith(".js")) continue;
+      const source = read(path);
+      for (const match of source.matchAll(/\/(?:project|projects|repository|repositories)\/\$[A-Za-z][A-Za-z0-9_]*\/(?:workspace|workspaces)\/\$[A-Za-z][A-Za-z0-9_]*/g)) {
+        routes.add(match[0]);
+      }
+    }
+    console.log("Electron layout metadata", JSON.stringify({
+      singleInstanceLockCalls: find(/\.requestSingleInstanceLock\s*\(/g),
+      secondInstanceHandlers: find(/["']second-instance["']/g),
+      userDataSetup: find(/\.setPath\s*\(\s*["']userData["']/g),
+      sessionDataSetup: find(/\.setPath\s*\(\s*["']sessionData["']/g),
+      appReadyCalls: find(/\.whenReady\s*\(/g),
+      nativeServerStarts: find(/\b(?:startNativeServer|launchNativeServer|spawnNativeServer)\s*\(/g),
+      identitySetup: main.indexOf("var identity = resolveIdentity();"),
+      projectWorkspaceRoutes: [...routes].sort(),
+    }));
+  } else {
   const pkg = JSON.parse(read("package.json"));
   console.log(JSON.stringify({
     archiveBytes: size,
@@ -139,6 +161,7 @@ try {
   for (const path of entriesForIdentity) {
     const item = entries.get(path);
     console.log("integrity metadata", path, JSON.stringify(item.integrity));
+  }
   }
 } finally {
   closeSync(fd);

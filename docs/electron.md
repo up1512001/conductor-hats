@@ -34,6 +34,18 @@ copy creation or patching. Hats profiles, routes, slash commands and the
 global `~/.conductor/settings.toml` routing configuration are shared with the
 normal installation. Turning routing on or off changes that global setting. Only use the copy
 with accounts for which you have authorization. The copy needs its own login.
+
+### Existing workspaces and shared-mode safety
+
+An isolated copy intentionally does not open the production database or reuse
+its Keychain login. Do not copy a production bundle and patch it under the same
+identity, point the copy at the live database with a symlink, or copy a running
+SQLite database and its WAL files with ordinary file copying. These workarounds
+can expose the same data to two independent native servers and invalidate
+credential access. A shared-data mode needs verified mutual exclusion with the
+unmodified vendor application and explicit migration/rollback behavior;
+the isolated mode is the only supported mode until those checks are complete.
+Existing Hats profiles and routes remain in `~/.conductor-accounts`.
 Do not enable a remote debugger or disable its sandbox.
 
 Hats recalculates hashes for edited ASAR files and the archive header,
