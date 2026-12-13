@@ -57,8 +57,14 @@ mod tests {
         assert!(patched.contains("__hatsCopyFs.mkdirSync(paths.appData"));
         assert!(patched.contains("isSymbolicLink()"));
         assert!(verify(&patched).is_ok());
-        assert!(verify(&patched.replace("https://updates.invalid/hats-copy", "https://example.com")).is_err());
-        assert!(verify(&patched.replace("identity.identifier = \"com.conductor.app.hats\";", "")).is_err());
+        assert!(verify(
+            &patched.replace("https://updates.invalid/hats-copy", "https://example.com")
+        )
+        .is_err());
+        assert!(
+            verify(&patched.replace("identity.identifier = \"com.conductor.app.hats\";", ""))
+                .is_err()
+        );
         assert!(rewrite(&patched).is_err());
         assert!(rewrite(&format!("{source}\n{source}")).is_err());
     }

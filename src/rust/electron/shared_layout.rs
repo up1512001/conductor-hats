@@ -60,20 +60,42 @@ function __hatsSharedExit(code, reason) {
   import_electron25.app.exit(code);
   process.exit(code);
 }
+let __hatsPreflightStage = "stock-asar";
 try {
-  if (__hatsSharedHash("app.asar") !== "__ASAR_HASH__" ||
-      __hatsSharedHash("conductor-native-server") !== "__NATIVE_HASH__") {
-    __hatsSharedExit(1, "stock-fingerprint-mismatch");
+  if (__hatsSharedHash("app.asar") !== "__ASAR_HASH__") {
+    __hatsSharedExit(1, "stock-asar-fingerprint-mismatch");
   }
-  if (paths.appData !== paths.appConfig ||
-      !__hatsSharedFs.lstatSync(paths.appData).isDirectory() ||
-      __hatsSharedFs.lstatSync(paths.appData).isSymbolicLink()) {
+  __hatsPreflightStage = "stock-native-server";
+  if (__hatsSharedHash("conductor-native-server") !== "__NATIVE_HASH__") {
+    __hatsSharedExit(1, "stock-native-fingerprint-mismatch");
+  }
+  __hatsPreflightStage = "stock-path-resolution";
+  // The experiment runs only against a synthetic HOME on a disposable runner.
+  // Report resolved directories, never database rows or credentials.
+  const expectedData = __hatsSharedPath.join(process.env.HOME, "Library/Application Support/com.conductor.app");
+  console.info("[hats-shared] paths:" + JSON.stringify({
+    appData: paths.appData,
+    appConfig: paths.appConfig,
+    privateData: __hatsPrivatePaths.appData,
+    expectedData
+  }));
+  if (paths.appData !== expectedData || paths.appData !== paths.appConfig) {
+    __hatsSharedExit(1, "unexpected-stock-path-resolution");
+  }
+  __hatsPreflightStage = "stock-directory";
+  const dataStat = __hatsSharedFs.lstatSync(paths.appData);
+  if (!dataStat.isDirectory() || dataStat.isSymbolicLink()) {
     __hatsSharedExit(1, "unsafe-stock-directory");
+  }
+  __hatsPreflightStage = "stock-database";
+  const dbStat = __hatsSharedFs.lstatSync(__hatsSharedPath.join(paths.appData, "conductor.db"));
+  if (!dbStat.isFile() || dbStat.isSymbolicLink()) {
+    __hatsSharedExit(1, "unsafe-stock-database");
   }
   paths.appLog = __hatsPrivatePaths.appLog;
   console.info("[hats-shared] preflight-ok");
 } catch (error) {
-  __hatsSharedExit(1, "preflight-failed:" + (error?.code || error?.name || "unknown"));
+  __hatsSharedExit(1, "preflight-failed:" + __hatsPreflightStage + ":" + (error?.code || error?.name || "unknown") + ":" + (error?.path || ""));
 }
 "#;
     let setup = setup

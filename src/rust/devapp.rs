@@ -105,18 +105,30 @@ pub fn build(opts: &Options) -> Result<(), String> {
     crate::guard(&opts.dst, false)?;
     if opts.dst.is_symlink()
         || opts.dst == src
-        || opts.dst.canonicalize().is_ok_and(|dst| dst.starts_with(&src) || src.starts_with(&dst))
-        || opts.dst.parent().and_then(|parent| parent.canonicalize().ok())
+        || opts
+            .dst
+            .canonicalize()
+            .is_ok_and(|dst| dst.starts_with(&src) || src.starts_with(&dst))
+        || opts
+            .dst
+            .parent()
+            .and_then(|parent| parent.canonicalize().ok())
             .is_some_and(|parent| parent.starts_with(&src))
     {
         return Err("refusing to copy Conductor onto itself or a symlink".into());
     }
     if opts.dst.exists() {
         if !opts.force {
-            return Err(format!("{} exists (pass --force to rebuild)", opts.dst.display()));
+            return Err(format!(
+                "{} exists (pass --force to rebuild)",
+                opts.dst.display()
+            ));
         }
         let id = bundle_id(&opts.dst);
-        if !id.as_deref().is_some_and(|id| id == crate::DEV_ID || id == opts.id) {
+        if !id
+            .as_deref()
+            .is_some_and(|id| id == crate::DEV_ID || id == opts.id)
+        {
             return Err("refusing to replace an unrecognized or production application".into());
         }
     }

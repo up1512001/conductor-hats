@@ -64,7 +64,7 @@ fn diagnostics(home: &Path, label: &str) {
             || line.contains("Error occurred in handler")
             || line.contains("A JavaScript error occurred")
     }) {
-        println!("{label}: {}", line.chars().take(300).collect::<String>());
+        println!("{label}: {}", line.chars().take(1500).collect::<String>());
     }
 }
 
@@ -88,7 +88,17 @@ fn rejected(leader: &Path, other: &Path, db: &Path, home: &Path, label: &str) {
     };
     diagnostics(home, label);
     assert!(status.success(), "{label}: challenger crashed: {status}");
-    assert!(owns_database(leader, db), "{label}: leader lost its database");
+    if label == "copy-rejected" {
+        let log = std::fs::read_to_string(home.join(format!("{label}.log"))).unwrap();
+        assert!(
+            log.contains("[hats-shared] lock-rejected"),
+            "candidate exited without proving it was refused by the shared lock"
+        );
+    }
+    assert!(
+        owns_database(leader, db),
+        "{label}: leader lost its database"
+    );
     println!("Shared native data: {label} refused");
 }
 
