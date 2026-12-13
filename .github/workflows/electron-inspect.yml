@@ -34,6 +34,12 @@ jobs:
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Contents/Info.plist"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Contents/Info.plist"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist"
-          ls -la "$APP/Contents/Resources"
-          ls -la "$APP/Contents/Frameworks"
+          /usr/libexec/PlistBuddy -c 'Print :ElectronAsarIntegrity' "$APP/Contents/Info.plist" || true
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleURLTypes' "$APP/Contents/Info.plist" || true
+          ls -la "$APP/Contents/Resources/bin"
+          for helper in "$APP"/Contents/Frameworks/*.app; do
+            /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$helper/Contents/Info.plist"
+          done
+          codesign -d --entitlements - --xml "$APP" 2>/dev/null
+          codesign --verify --strict "$APP"
           node tools/inspect-electron.mjs "$APP/Contents/Resources/app.asar"

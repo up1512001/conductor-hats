@@ -70,13 +70,31 @@ try {
     /(?:exposeInMainWorld|ipcMain\.handle|ipcRenderer\.invoke)\s*\(\s*["'`]([A-Za-z0-9_:./-]{1,100})["'`]/g,
     /\b(?:execute_shell_command|executeShellCommand|claudePath|codexPath|claude_path|codex_path|userData|setPath|setName|setAppUserModelId|setAsDefaultProtocolClient|loadFile|loadURL|autoUpdater|contextIsolation|nodeIntegration|sandbox)\b/g,
   ];
-  for (const path of relevant.slice(0, 300)) {
+  const priority = [pkg.main, 'preload.cjs', 'frontend/index.html', ...relevant.filter(path => path.startsWith('frontend/assets/main-'))];
+  for (const path of new Set([...priority, ...relevant])) {
     const source = read(path);
     if (!source) continue;
     const found = [...new Set(interfaces.flatMap(re =>
       [...source.matchAll(re)].map(match => match[1] ?? match[0])
     ))];
-    if (found.length) console.log("interfaces", path, JSON.stringify(found.slice(0, 100)));
+    if (found.length && (priority.includes(path) || found.some(name => /shell|claudePath|codexPath|executeShell/i.test(name)))) console.log("interfaces", path, JSON.stringify(found.slice(0, 100)));
+    if (priority.includes(path)) {
+      const probes = [
+        /\b(?:execute_shell_command|executeShellCommand|exposeInMainWorld|ipcMain\.handle|ipcRenderer\.invoke|setPath|setName|setAsDefaultProtocolClient|userData|appData|preload|contextIsolation|nodeIntegration|sandbox|autoUpdater|conductor-native-server|CONDUCTOR_[A-Z_]+|com\.conductor\.app|claudePath|codexPath|claude_path|codex_path|settings\.toml|conductor\.db)\b/g,
+      ];
+      const counts = new Map();
+      for (const re of probes) for (const hit of source.matchAll(re)) {
+        const name = hit[0];
+        counts.set(name, (counts.get(name) ?? 0) + 1);
+        if (counts.get(name) > 3) continue;
+        const before = source.slice(Math.max(0, hit.index - 48), hit.index);
+        const after = source.slice(hit.index + name.length, hit.index + name.length + 96);
+        const shape = (before + name + after).replace(/[\r\n]+/g, " ");
+        if (/key|token|secret|password|auth/i.test(shape)) continue;
+        console.log("probe", path, JSON.stringify(shape));
+      }
+      console.log("counts", path, JSON.stringify(Object.fromEntries(counts)));
+    }
     if (path.endsWith(".html")) {
       const scripts = [...source.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["']/g)]
         .map(match => match[1]).filter(value => /^[A-Za-z0-9_./-]+$/.test(value));
