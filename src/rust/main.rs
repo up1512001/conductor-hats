@@ -134,6 +134,11 @@ fn main() {
         return;
     }
 
+    if matches!(cmd, "dev-app" | "repatch") && rest.iter().any(|arg| arg == "--shared") {
+        eprintln!("hats: live shared-data mode is not verified; no application or database was changed");
+        std::process::exit(1);
+    }
+
     let result = match cmd {
         "dev-app" => devapp::build(&devapp::Options {
             src: args.src.clone(),

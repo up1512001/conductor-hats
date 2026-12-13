@@ -192,3 +192,9 @@ jobs:
           "$HATS" patch --app "$DEV"
           "$HATS" verify --app "$DEV"
           echo "Electron renderer, account menu and native bridge passed"
+
+      - name: Probe mutual exclusion with the unmodified vendor app
+        if: success() || steps.fmt.outcome == 'failure'
+        run: |
+          set -euo pipefail
+          HATS_LOCK_REFERENCE="$REFERENCE_APP" cargo test --bin hats electron::lock_probe::stock_and_copy_contend_for_the_same_lock -- --ignored --exact --nocapture

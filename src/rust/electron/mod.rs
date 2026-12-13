@@ -5,6 +5,9 @@ mod bundle;
 mod identity;
 mod scripts;
 
+#[cfg(test)]
+mod lock_probe;
+
 use std::io::Write;
 use std::path::{Path, PathBuf};
 

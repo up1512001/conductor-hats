@@ -198,3 +198,23 @@ fn the_no_launch_hint_scrubs_everything_the_relaunch_does() {
         "the hand-written two-variable hint came back"
     );
 }
+
+#[test]
+fn unsupported_shared_mode_never_silently_creates_an_isolated_copy() {
+    let s = Sandbox::new();
+    let app = s.path("Existing.app");
+    std::fs::create_dir_all(&app).unwrap();
+    std::fs::write(app.join("keep"), "original").unwrap();
+    for command in ["dev-app", "repatch"] {
+        s.hats(&[
+            command,
+            "--shared",
+            "--force",
+            "--app",
+            &app.to_string_lossy(),
+        ])
+        .failed()
+        .says("live shared-data mode is not verified");
+        assert_eq!(std::fs::read_to_string(app.join("keep")).unwrap(), "original");
+    }
+}

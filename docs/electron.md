@@ -48,6 +48,10 @@ can expose the same data to two independent native servers and invalidate
 credential access. A shared-data mode needs verified mutual exclusion with the
 unmodified vendor application and explicit migration/rollback behavior;
 the isolated mode is the only supported mode until those checks are complete.
+The CI-only instance-lock probe tests both launch orders on a disposable runner
+while keeping the two native databases separate. It does not authorize live
+shared access or prove credential compatibility. Requests for `--shared`
+currently fail before modifying anything.
 Existing Hats profiles and routes remain in `~/.conductor-accounts`.
 Do not enable a remote debugger or disable its sandbox.
 
