@@ -148,8 +148,19 @@ pub fn check() -> Result<(), String> {
             "select id, role, content, sent_at, created_at, model, session_id, cancelled_at from session_messages limit 0".into(),
         ),
     ] {
-        if crate::places::ask(db, &sql, "mode=ro").is_none() {
-            return Err(format!("Conductor database schema check failed: {label}"));
+        let prepared = prepare(db, &sql, "mode=ro")
+            .ok_or_else(|| format!("Unrecognized Conductor database layout: {label}"))?;
+        let result = std::process::Command::new("sqlite3")
+            .arg("-readonly")
+            .arg(db)
+            .arg(format!("EXPLAIN QUERY PLAN {prepared}"))
+            .output()
+            .map_err(|error| format!("Checking Conductor database schema: {error}"))?;
+        if !result.status.success() {
+            return Err(format!(
+                "Conductor database schema check failed: {label}: {}",
+                String::from_utf8_lossy(&result.stderr).trim()
+            ));
         }
         println!("    {label}: OK");
     }

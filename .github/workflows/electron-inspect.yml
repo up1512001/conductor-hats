@@ -43,6 +43,7 @@ jobs:
           pnpm typecheck
           pnpm build
           pnpm verify
+          node --test tools/project-route.test.mjs
       - name: Rust formatting
         id: fmt
         run: cargo fmt --all -- --check

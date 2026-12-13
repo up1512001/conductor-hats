@@ -47,8 +47,9 @@ export function projectWorkspacePath(project: string, workspace: string): string
     const matches = routes.filter(path =>
       /^\/(?:project|projects)\/\$projectId\/(?:workspace|workspaces)\/\$(?:localWorkspaceId|workspaceId)\/?$/.test(path)
     );
-    if (matches.length !== 1) return null;
-    return matches[0].replace("$projectId", encodeURIComponent(project))
+    const [match] = matches;
+    if (!match || matches.length !== 1) return null;
+    return match.replace("$projectId", encodeURIComponent(project))
       .replace(/\$(?:localWorkspaceId|workspaceId)/, encodeURIComponent(workspace));
   } catch {
     return null;
