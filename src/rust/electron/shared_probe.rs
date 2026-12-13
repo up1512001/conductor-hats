@@ -141,7 +141,19 @@ fn shared_native_data_round_trip() {
     let main = shared_layout::rewrite(&archive.text(MAIN).unwrap(), &stock).unwrap();
     archive.replace(MAIN, main.as_bytes()).unwrap();
     save(&copy, &archive).unwrap();
+    let native = Path::new("Contents/Resources/conductor-native-server");
+    let original_native = stock.join(native);
+    let copied_native = copy.join(native);
+    std::fs::copy(&original_native, &copied_native).unwrap();
+    sign::verify(&original_native).unwrap();
+    sign::verify(&copied_native).unwrap();
+    assert_eq!(
+        super::archive::sha256(&std::fs::read(&original_native).unwrap()).unwrap(),
+        super::archive::sha256(&std::fs::read(&copied_native).unwrap()).unwrap()
+    );
     sign::resign_electron_outer(&copy).unwrap();
+    sign::verify(&copied_native).unwrap();
+    println!("Shared candidate retains the original signed native executable");
     let db = database(&home, "com.conductor.app");
 
     let mut original = spawn(&stock, &home, "original-seed");

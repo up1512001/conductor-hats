@@ -54,7 +54,9 @@ The CI-only instance-lock probe tests both launch orders on a disposable runner
 while keeping the two native databases separate. A second CI-only candidate
 opens a disposable, populated stock database and checks that the native server
 really holds that file, that both competing launches are refused, and that the
-original can reopen the intact database. The native-data probe passed both launch orders on 0.105.0, but the candidate
+original can reopen the intact database. The native-data probe passed both launch orders on 0.105.0. A further
+CI-only candidate retains the exact original signed native executable and
+stock native identity, with separate Electron session storage. It still
 shares appData and appConfig with stock. The vendor-created database contains
 a secrets table and settings and identity-association tables. A signed-out
 lock test does not establish that native credential handling, mobile scope
