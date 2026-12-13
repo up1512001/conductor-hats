@@ -10,6 +10,8 @@ pub fn install_bin() -> PathBuf {
 }
 
 pub fn use_route(name: &str, agent: &str, dir: &Path) -> Result<(), String> {
+    let workspace = crate::workspace_schema::route_root(dir)?;
+    let dir = workspace.as_path();
     profile::require(agent, name)?;
     store::write_route(agent, &dir.to_string_lossy(), name)?;
     let label = profile::label(agent, name).unwrap_or_default();
@@ -33,8 +35,10 @@ pub fn use_route(name: &str, agent: &str, dir: &Path) -> Result<(), String> {
 }
 
 pub fn assign(key: &str, name: &str, agent: &str) -> Result<(), String> {
+    let workspace = crate::workspace_schema::route_root(Path::new(key))?;
+    let key = workspace.to_string_lossy();
     profile::require(agent, name)?;
-    store::write_route(agent, key, name)?;
+    store::write_route(agent, &key, name)?;
     if key == "default" {
         println!("default account is now '{name}'");
     } else {
@@ -44,7 +48,9 @@ pub fn assign(key: &str, name: &str, agent: &str) -> Result<(), String> {
 }
 
 pub fn unassign(key: &str) -> Result<(), String> {
-    store::drop_route(key)?;
+    let workspace = crate::workspace_schema::route_root(Path::new(key))?;
+    let key = workspace.to_string_lossy();
+    store::drop_route(&key)?;
     println!("dropped the route for {key}");
     Ok(())
 }

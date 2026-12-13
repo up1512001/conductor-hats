@@ -164,7 +164,19 @@ fn checkouts_inherit_the_exact_owning_workspace_route() {
         s.route_env("codex", "checkout/src", &[], &env),
         s.accounts().join("codex/work").to_string_lossy()
     );
-    assert!(!nested.is_empty());
+    s.hats(&["install"]).ok();
+    s.hats_env(&["use", "personal", "claude", &nested], &env)
+        .ok();
+    assert_eq!(
+        s.route_env("claude", "checkout", &[], &env),
+        s.accounts().join("claude/personal").to_string_lossy()
+    );
+    s.hats_env(&["which", &nested, "claude"], &env)
+        .ok()
+        .says("route:      personal   (this workspace)");
+    s.hats_env(&["unassign", &nested], &env).ok();
+    assert_eq!(s.route_env("claude", "checkout", &[], &env), "");
+    s.hats_env(&["use", "work", "claude", &root], &env).ok();
     let ambiguous = format!(
         "insert into workspace_checkouts values ('local-two','r2','{}')",
         checkout.replace('\'', "''")
@@ -176,4 +188,7 @@ fn checkouts_inherit_the_exact_owning_workspace_route() {
         .unwrap()
         .success());
     assert_eq!(s.route_env("claude", "checkout", &[], &env), "");
+    s.hats_env(&["use", "personal", "claude", &checkout], &env)
+        .failed()
+        .says("checkout belongs to multiple workspaces");
 }

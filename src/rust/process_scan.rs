@@ -59,6 +59,13 @@ fn parse(agent: &str, line: &str) -> Option<Running> {
     if value(rest, &fields, "CONDUCTOR_ACCOUNTS_ROUTING")? != agent {
         return None;
     }
+    if let Ok(want) = std::env::var("CONDUCTOR_APP_IDENTIFIER") {
+        if want == "com.conductor.app.hats"
+            && value(rest, &fields, "CONDUCTOR_APP_IDENTIFIER") != Some(want.as_str())
+        {
+            return None;
+        }
+    }
     let args: Vec<String> = command.split_whitespace().map(str::to_string).collect();
     let session = paths::session_id(&args)?;
     let workspace = value(rest, &fields, "CONDUCTOR_WORKSPACE_PATH")?;
@@ -90,6 +97,11 @@ pub(crate) fn scan(agent: &str) -> Vec<Running> {
     String::from_utf8_lossy(&out.stdout)
         .lines()
         .filter_map(|line| parse(agent, line))
+        .filter_map(|mut run| {
+            let workspace = crate::workspace_schema::route_root(Path::new(&run.workspace)).ok()?;
+            run.workspace = workspace.to_string_lossy().into_owned();
+            Some(run)
+        })
         .collect()
 }
 

@@ -189,6 +189,15 @@ pub fn checkout_owner(dir: &Path) -> CheckoutOwner {
     }
 }
 
+/// Use the same canonical workspace for reading and changing a route.
+pub fn route_root(dir: &Path) -> Result<std::path::PathBuf, String> {
+    match checkout_owner(dir) {
+        CheckoutOwner::Unknown => Ok(dir.to_path_buf()),
+        CheckoutOwner::Unique(root) => Ok(root),
+        CheckoutOwner::Ambiguous => Err("checkout belongs to multiple workspaces; open the intended workspace first".into()),
+    }
+}
+
 /// Check the production SELECTs against an existing database, even if empty.
 pub fn check() -> Result<(), String> {
     let dbs = crate::places::databases();

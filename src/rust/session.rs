@@ -107,10 +107,18 @@ pub enum Current {
 /// a couple of seconds of each other: both are plausibly on screen, and picking
 /// one would silently pin the wrong conversation.
 pub fn current(agent: &str, dir: &Path) -> Current {
-    if let Some(open) = crate::places::active_session(agent, dir) {
+    let Ok(workspace) = crate::workspace_schema::route_root(dir) else {
+        return Current::Ambiguous(2);
+    };
+    if let Some(open) = crate::places::active_session(agent, &workspace) {
         return Current::Chat(open);
     }
-    let found = transcripts(agent, dir);
+    /* The isolated Electron copy must not infer a chat from shared agent
+     * transcript directories belonging to another Conductor installation. */
+    if crate::electron::copy_database().is_some() {
+        return Current::Idle;
+    }
+    let found = transcripts(agent, &workspace);
     let Some(newest) = found.first() else {
         return Current::Idle;
     };
