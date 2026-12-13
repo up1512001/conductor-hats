@@ -49,7 +49,25 @@ preferring the running copy's binaries to those of another installation. Some au
 backend behaviors require live testing with a real account.
 
 The Electron compatibility workflow checks the pinned official 0.105.0 ARM64
-archive, without publishing vendor application contents. A passing archive and
-signature check is not proof that authenticated UI flows work. Validate startup,
-account switching, the composer, sign-in and sign-out, and mobile delivery
-before releasing.
+archive, without publishing vendor application contents. The Electron panel
+scopes every CLI call to its own database, and its remote queue respects the
+paired copy even when a different Conductor installation is also running.
+
+## Feature verification
+
+| Feature | Automated coverage | Signed-in desktop acceptance |
+| --- | --- | --- |
+| Patch, verify, revert, repatch and asset diagnostics | Real official package and code signatures | Launch the isolated copy |
+| Panel, styles, provider menus, add/sign-in forms, routing toggle | Real signed-out Electron renderer and native bridge | Verify toolbar and composer placement in a workspace |
+| Claude/Codex binary discovery and routing | Real managed binary version commands, stub-agent regression tests | Route concurrent chats to two authorized accounts |
+| Per-chat pins, workspace and repo routing, next-workspace choice | Existing routing, bindings and session tests | Select accounts in an actual workspace and composer |
+| Login/logout and API profiles | Existing login/profile tests; real sign-in form validation | Complete provider OAuth and sign out |
+| Conductor login handover | Isolated scheme and guarded bridge | Complete browser callback, check restoration |
+| Chat history and transcript reads | Actual database schema and read-only commands; fixture regression tests | Check populated chats and transcripts |
+| Mobile setup, QR, pairing, revocation and service scope | Real signed-out mobile view; loopback and fixture tests | Pair a phone and revoke it |
+| Mobile chat creation, delivery, model/effort/permission/fast controls | Existing queue, lease and control regression tests | Exercise live workspace controls and message acknowledgement |
+
+A green signed-out CI run does not verify OAuth, real agent conversations,
+authenticated composer/React integration, or a phone connected to a real
+workspace. Keep the branch separate from production until those acceptance
+checks have been performed.

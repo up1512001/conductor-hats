@@ -56,11 +56,46 @@ console.log(
       if (!card) throw new Error("Hats Electron smoke: missing provider " + provider);
       card.click();
       await until(() => panel.querySelector(".cma-title")?.textContent.includes(provider) &&
-        panel.querySelector("button.cma-add"), 3000, "provider view did not load");
+        panel.querySelector("button.cma-add") &&
+        panel.querySelector(".cma-slot .cma-name")?.textContent === "Smoke-profile",
+        10000, "provider view or signed-out account did not load");
+      const signin = panel.querySelector("button.cma-signin");
+      if (!signin) throw new Error("Hats Electron smoke: signed-out action missing");
+      signin.click();
+      await until(() => panel.querySelector(".cma-form .cma-name")?.textContent === "Sign in to Smoke-profile",
+        10000, "existing-account sign-in form missing");
       panel.querySelector("button.cma-back").click();
       await until(() => panel.querySelectorAll("button.cma-card").length >= 3,
-        3000, "provider back navigation failed");
+        10000, "provider back navigation failed");
+      Array.from(panel.querySelectorAll("button.cma-card"))
+        .find(node => node.querySelector(".cma-name")?.textContent === provider).click();
+      panel.querySelector("button.cma-add").click();
+      const input = panel.querySelector(".cma-form input");
+      if (!input) throw new Error("Hats Electron smoke: add-account form missing");
+      input.value = "invalid/name";
+      panel.querySelector(".cma-form button.cma-go").click();
+      await until(() => panel.querySelector(".cma-form .cma-note")?.textContent.includes("Letters, digits"),
+        10000, "invalid profile not rejected");
+      panel.querySelector("button.cma-back").click();
+      await until(() => panel.querySelectorAll("button.cma-card").length >= 3,
+        10000, "provider back navigation failed");
     }
+    await stage("account-forms-ok");
+    const toggle = (label) => Array.from(panel.querySelectorAll("button.cma-card"))
+      .find(node => node.querySelector(".cma-name")?.textContent === label);
+    toggle("Turn routing off").click();
+    await until(() => toggle("Turn routing on"), 15000, "routing was not disabled");
+    toggle("Turn routing on").click();
+    await until(() => toggle("Turn routing off"), 15000, "routing was not re-enabled");
+    await stage("routing-toggle-ok");
+    const mobile = await until(() => document.getElementById("cma-mobile-btn"),
+      10000, "mobile access control missing");
+    mobile.click();
+    await until(() => {
+      const view = document.querySelector(".cma-panel");
+      return view?.querySelector(".cma-title")?.textContent.includes("Mobile access") &&
+        view.textContent.includes("Open a workspace");
+    }, 10000, "signed-out mobile access view missing");
     await stage("hats-electron-smoke-ok");
   }).toString() + ")(" + JSON.stringify(marker) + ").catch(error => console.error(error));"
 );

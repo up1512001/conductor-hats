@@ -14,6 +14,17 @@ use archive::Archive;
 pub use bundle::build;
 pub(crate) use scripts::patch_scripts;
 
+/// The native Electron server supplies the same identity to its child agents.
+/// A CLI running inside this copy must not scan other application databases.
+pub fn copy_database() -> Option<PathBuf> {
+    (std::env::var("CONDUCTOR_APP_IDENTIFIER").as_deref() == Ok(identity::COPY_ID)).then(|| {
+        crate::paths::home()
+            .join("Library/Application Support")
+            .join(identity::COPY_ID)
+            .join("conductor.db")
+    })
+}
+
 const HTML: &str = "frontend/index.html";
 const MAIN: &str = "main.cjs";
 const PRELOAD: &str = "preload.cjs";

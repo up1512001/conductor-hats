@@ -55,7 +55,15 @@ export function sh(command: string): Promise<string> {
 }
 
 export function acct(args: string): Promise<string> {
-  return sh(CLI + " " + args);
+  /* The Electron patcher only installs the panel in the isolated Hats copy.
+   * Scope each CLI invocation even if a login shell drops its native app env.
+   * A workspace or chat in the production database must never win by name. */
+  const copyData = '"$HOME/Library/Application Support/com.conductor.app.hats"';
+  const scope = window.__CONDUCTOR_DESKTOP_INTERNALS__
+    ? "CONDUCTOR_APP_IDENTIFIER=com.conductor.app.hats CONDUCTOR_APP_DATA_DIR=" +
+      copyData + " CONDUCTOR_DB=" + copyData + "/conductor.db "
+    : "";
+  return sh(scope + CLI + " " + args);
 }
 
 /** Shell-quote a value. Workspace paths come from a database and can be anything. */

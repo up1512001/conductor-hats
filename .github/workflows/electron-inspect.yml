@@ -31,6 +31,12 @@ jobs:
           node-version: 24
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
+      - name: Install shellcheck
+        run: brew install shellcheck
+      - name: Lint shell scripts
+        run: |
+          shellcheck -x --source-path=SCRIPTDIR install.sh
+          shellcheck tools/electron-native-check.sh
       - name: Build and check the panel
         run: |
           pnpm install --frozen-lockfile
@@ -106,6 +112,8 @@ jobs:
           DEV="$RUNNER_TEMP/Conductor Dev.app"
           export CONDUCTOR_ACCOUNTS_ROOT="$HOME/.conductor-accounts"
           "$HATS" install
+          mkdir -p "$CONDUCTOR_ACCOUNTS_ROOT/claude/smoke-profile"
+          mkdir -p "$CONDUCTOR_ACCOUNTS_ROOT/codex/smoke-profile"
           MARKER="$RUNNER_TEMP/hats-electron-smoke.ok"
           node tools/electron-smoke.mjs "$MARKER" > "$RUNNER_TEMP/hats-smoke.js"
           node --check "$RUNNER_TEMP/hats-smoke.js"
@@ -118,7 +126,7 @@ jobs:
             "$DEV/Contents/MacOS/$EXECUTABLE" > "$RUNNER_TEMP/hats-electron-launch.log" 2>&1 &
           APP_PID=$!
           trap 'kill -TERM "$APP_PID" 2>/dev/null || true; wait "$APP_PID" 2>/dev/null || true' EXIT
-          for n in $(seq 1 100); do
+          for n in $(seq 1 180); do
             if test "$(cat "$MARKER" 2>/dev/null || true)" = hats-electron-smoke-ok; then
               break
             fi
@@ -132,7 +140,6 @@ jobs:
           fi
           test -d "$HOME/Library/Application Support/com.conductor.app.hats"
           test ! -e "$HOME/Library/Application Support/com.conductor.app"
-          shellcheck tools/electron-native-check.sh
           bash tools/electron-native-check.sh
           kill -TERM "$APP_PID" 2>/dev/null || true
           wait "$APP_PID" 2>/dev/null || true

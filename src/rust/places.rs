@@ -41,13 +41,14 @@ fn is_id(id: &str) -> bool {
 }
 
 pub(crate) fn databases() -> Vec<PathBuf> {
-    if let Some(one) = std::env::var_os("CONDUCTOR_DB") {
-        let path = PathBuf::from(one);
-        return if path.is_file() {
-            vec![path]
-        } else {
-            Vec::new()
-        };
+    let configured = std::env::var_os("CONDUCTOR_DB").map(PathBuf::from);
+    let own = crate::electron::copy_database();
+    if matches!((&configured, &own), (Some(a), Some(b)) if a != b) {
+        return Vec::new();
+    }
+    let selected = own.or(configured);
+    if let Some(path) = selected {
+        return path.is_file().then_some(path).into_iter().collect();
     }
     let home = std::env::var_os("HOME").unwrap_or_default();
     let support = PathBuf::from(home).join("Library/Application Support");

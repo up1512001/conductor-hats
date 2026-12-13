@@ -12,10 +12,11 @@ theme, opening a panel that switches accounts, signs in and signs out. Inside th
 app, not beside it.
 
 Conductor is a signed, notarized, closed-source application with no plugin API.
-Its entire frontend is compiled into a 66 MB Mach-O and brotli-compressed inside
-`__DATA_CONST`. `hats` reads that asset map, injects the panel and re-signs the
-copy. [docs/patching-conductor.md](docs/patching-conductor.md) has the evidence
-for every part of that, including the things that genuinely are impossible.
+Hats supports two desktop formats: the older Tauri Mach-O/Brotli asset map and
+the newer Electron ASAR archive. It injects the same panel into an isolated
+copy, preserves archive integrity, and re-signs the copy. See
+[Electron compatibility](docs/electron.md) and
+[the original Tauri patching notes](docs/patching-conductor.md).
 
 ```sh
 hats dev-app     # an isolated copy of Conductor, safe to modify
@@ -38,8 +39,11 @@ chats in one workspace can be on two accounts, answering at the same time.
 
 ## Requirements
 
-macOS, Conductor 0.81 or newer, and Claude Code or Codex already working inside
-it. No other dependencies: everything here is POSIX shell.
+macOS, a supported Conductor release, and Claude Code or Codex already working
+inside it. The native Hats binary uses standard macOS tools; Node and Rust are
+needed only to build from source. The Electron integration workflow targets
+Conductor 0.105.0 on Apple silicon. Later releases must pass the archive and
+identity checks; Intel Electron startup is not yet verified.
 
 ## Getting started
 
@@ -97,9 +101,8 @@ one. That chat alone moves; the others in the workspace stay where they are. The
 same button sets the workspace when no chat is open, and one line under the
 accounts sets every chat in it at once.
 
-Choosing in the New Workspace composer sets the workspace you are about to
-create, and the ones after it until you choose again. It wins over a repository
-binding: you chose it for that workspace.
+Choosing in the New Workspace composer sets the next workspace you create.
+It is consumed once and wins over a repository binding for that workspace.
 
 Switching a chat that is already running moves the conversation too. Its agent
 took an account when it started, so hats stops it once the chat is idle (after

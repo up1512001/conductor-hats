@@ -35,8 +35,14 @@ pub fn matches(source: &source::Source) -> bool {
 /// to be able to see a copy that is not the bound one.
 pub fn adopt() -> Result<source::Source, String> {
     if std::env::var_os("CONDUCTOR_DB").is_some() {
-        return source::active()
-            .ok_or_else(|| "CONDUCTOR_DB does not identify a readable Conductor database".into());
+        let selected = source::active()
+            .ok_or("CONDUCTOR_DB does not identify a readable Conductor database")?;
+        /* The Electron panel always supplies an explicit database. Unlike an
+         * explicit terminal fixture, it must still respect the active pairing. */
+        if crate::electron::copy_database().is_some() && !matches(&selected) {
+            return Err("mobile access is not paired with this Electron copy".into());
+        }
+        return Ok(selected);
     }
     let bound = current().ok_or_else(|| {
         String::from(
