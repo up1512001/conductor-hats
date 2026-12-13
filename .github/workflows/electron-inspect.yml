@@ -1,0 +1,39 @@
+name: inspect Conductor Electron release
+
+on:
+  push:
+    branches: [ feat/electron-compatibility ]
+    paths:
+      - .github/workflows/electron-inspect.yml
+      - tools/inspect-electron.mjs
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Download and verify official arm64 release
+        env:
+          ASSET: https://cdn.crabnebula.app/asset/01M9KKZX1QRNYXVWGDVBNA42EK
+          SHA256: 84d33fa05c12a8cc12863eab7df6361b8b8b5ee1be89ccad53dfc77fdc2b9cca
+        run: |
+          curl --fail --location --retry 3 --max-time 300 "$ASSET" -o "$RUNNER_TEMP/conductor.dmg"
+          printf '%s  %s\n' "$SHA256" "$RUNNER_TEMP/conductor.dmg" | shasum -a 256 -c -
+          file "$RUNNER_TEMP/conductor.dmg"
+      - name: Inspect packaged Electron app without launching
+        run: |
+          mkdir -p "$RUNNER_TEMP/conductor-mount"
+          hdiutil attach -readonly -nobrowse -mountpoint "$RUNNER_TEMP/conductor-mount" "$RUNNER_TEMP/conductor.dmg"
+          trap 'hdiutil detach "$RUNNER_TEMP/conductor-mount" >/dev/null || true' EXIT
+          APP="$RUNNER_TEMP/conductor-mount/Conductor.app"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Contents/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Contents/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist"
+          ls -la "$APP/Contents/Resources"
+          ls -la "$APP/Contents/Frameworks"
+          node tools/inspect-electron.mjs "$APP/Contents/Resources/app.asar"
