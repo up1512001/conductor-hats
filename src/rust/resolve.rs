@@ -54,6 +54,12 @@ fn choose(
         }
     }
 
+    let checkout = match crate::workspace_schema::checkout_owner(dir) {
+        crate::workspace_schema::CheckoutOwner::Unique(root) => Some(root),
+        crate::workspace_schema::CheckoutOwner::Ambiguous => return None,
+        crate::workspace_schema::CheckoutOwner::Unknown => None,
+    };
+    let dir = checkout.as_deref().unwrap_or(dir);
     let found = routes::resolve(agent, dir);
     if let Some(m) = &found {
         if m.exact {

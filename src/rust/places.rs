@@ -205,7 +205,7 @@ pub fn is_workspace(dir: &Path) -> bool {
     if dbs.is_empty() {
         /* No Conductor to ask, so nothing else is starting agents either and
          * there is nothing to protect the choice from. */
-        return true;
+        return crate::electron::copy_database().is_none();
     }
     /* Compared after resolving both sides rather than as strings. On macOS the
      * temporary directory is `/var/...`, a symlink to `/private/var/...`, and

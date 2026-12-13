@@ -75,6 +75,7 @@ pub fn prepare(db: &Path, sql: &str, mode: &str) -> Option<String> {
         && !sql.contains("hats_workspace_links")
         && !sql.contains("hats_sessions")
         && !sql.contains("hats_groups")
+        && !sql.contains("hats_checkouts")
     {
         return Some(sql.to_string());
     }
@@ -97,7 +98,10 @@ pub fn prepare(db: &Path, sql: &str, mode: &str) -> Option<String> {
          {cloud_id} as hats_cloud_id, {group} as hats_group_id, \
          '{kind}' as hats_group_kind from main.workspaces w)"
     )];
-    if sql.contains("hats_workspace_links") || sql.contains("hats_sessions") {
+    if sql.contains("hats_workspace_links")
+        || sql.contains("hats_sessions")
+        || sql.contains("hats_checkouts")
+    {
         views.push(
             "hats_workspace_links as (select source_id, min(workspace_id) as workspace_id \
              from (select hats_id as source_id, hats_id as workspace_id from hats_workspaces \
@@ -115,7 +119,72 @@ pub fn prepare(db: &Path, sql: &str, mode: &str) -> Option<String> {
     if sql.contains("hats_groups") {
         views.push(group_view(db, mode, project)?);
     }
+    if sql.contains("hats_checkouts") {
+        let checkouts = if project {
+            columns(db, "workspace_checkouts", mode)?
+        } else {
+            HashSet::new()
+        };
+        if checkouts.contains("workspace_id") && checkouts.contains("path") {
+            views.push(
+                "hats_checkouts as (select w.hats_id, w.workspace_path, c.path \
+                 from main.workspace_checkouts c \
+                 join hats_workspace_links l on l.source_id=c.workspace_id \
+                 join hats_workspaces w on w.hats_id=l.workspace_id \
+                 where w.state != 'archived' and w.workspace_path is not null \
+                 and c.path is not null)".into(),
+            );
+        } else {
+            views.push(
+                "hats_checkouts as (select null as hats_id, null as workspace_path, \
+                 null as path where 0)".into(),
+            );
+        }
+    }
     Some(format!("with {} {sql}", views.join(", ")))
+}
+
+/// A checkout can be outside its workspace's root. It may inherit that
+/// workspace's route only when one active owner can be proved from the database.
+pub enum CheckoutOwner {
+    Unknown,
+    Unique(std::path::PathBuf),
+    Ambiguous,
+}
+
+pub fn checkout_owner(dir: &Path) -> CheckoutOwner {
+    let dir = crate::paths::normalize(dir);
+    if !dir.is_absolute() || dir == Path::new("/") {
+        return CheckoutOwner::Unknown;
+    }
+    let mut owners = HashSet::new();
+    for db in crate::places::databases() {
+        for row in crate::places::query(
+            &db,
+            "select json_array(hats_id, workspace_path, path) from hats_checkouts",
+        ) {
+            let Ok([id, root, checkout]) = serde_json::from_str::<[String; 3]>(&row) else {
+                continue;
+            };
+            let checkout = crate::paths::normalize(Path::new(&checkout));
+            let root = crate::paths::normalize(Path::new(&root));
+            if checkout.is_absolute()
+                && checkout != Path::new("/")
+                && root.is_absolute()
+                && root != Path::new("/")
+                && dir.starts_with(&checkout)
+            {
+                owners.insert((db.clone(), id, root));
+            }
+        }
+    }
+    if owners.len() > 1 {
+        CheckoutOwner::Ambiguous
+    } else if let Some((_, _, root)) = owners.into_iter().next() {
+        CheckoutOwner::Unique(root)
+    } else {
+        CheckoutOwner::Unknown
+    }
 }
 
 /// Check the production SELECTs against an existing database, even if empty.
@@ -137,6 +206,10 @@ pub fn check() -> Result<(), String> {
         (
             "workspace aliases",
             "select source_id, workspace_id from hats_workspace_links limit 0".into(),
+        ),
+        (
+            "workspace checkouts",
+            "select hats_id, workspace_path, path from hats_checkouts limit 0".into(),
         ),
         ("chat list", crate::chats::CHATS_DETAIL.to_string()),
         (

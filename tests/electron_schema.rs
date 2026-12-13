@@ -7,9 +7,10 @@ use common::Sandbox;
 fn database(s: &Sandbox) -> String {
     let db = s.path("electron.db");
     let sql = "
-        create table projects (id text primary key, name text);
+        create table projects (id text primary key, display_name text);
         create table repos (id text primary key, name text, root_path text);
-        create table project_repositories (project_id text, repo_id text);
+        create table project_repositories (project_id text, repository_id text);
+        create table workspace_checkouts (workspace_id text, repository_id text, path text);
         create table workspaces (local_id text primary key, id text, project_id text,
             directory_name text, workspace_path text, state text, active_session_id text,
             created_at text, workspace_name text, branch text);
@@ -123,4 +124,55 @@ fn ambiguous_cloud_and_local_ids_are_never_chosen() {
         .ok()
         .stdout
         .is_empty());
+}
+
+#[test]
+fn checkouts_inherit_the_exact_owning_workspace_route() {
+    let s = Sandbox::new();
+    let db = database(&s);
+    let root = s.workspace("ws-a");
+    let other = s.workspace("ws-b");
+    let checkout = s.workspace("checkout");
+    let nested = s.workspace("checkout/src");
+    let sql = format!(
+        "update workspaces set workspace_path='{}' where local_id='local-one'; \
+         update workspaces set workspace_path='{}' where local_id='local-two'; \
+         insert into workspace_checkouts values ('cloud-one','r1','{}')",
+        root.replace('\'', "''"),
+        other.replace('\'', "''"),
+        checkout.replace('\'', "''")
+    );
+    assert!(std::process::Command::new("sqlite3")
+        .arg(&db)
+        .arg(sql)
+        .status()
+        .unwrap()
+        .success());
+    let env = [("CONDUCTOR_DB", db.as_str())];
+    s.profile("claude", "work");
+    s.profile("claude", "personal");
+    s.profile("codex", "work");
+    s.hats_env(&["use", "work", "claude", &root], &env).ok();
+    s.hats_env(&["use", "personal", "claude", &other], &env).ok();
+    s.hats_env(&["use", "work", "codex", &root], &env).ok();
+    assert_eq!(
+        s.route_env("claude", "checkout", &[], &env),
+        s.accounts().join("claude/work").to_string_lossy()
+    );
+    assert_eq!(
+        s.route_env("codex", "checkout/src", &[], &env),
+        s.accounts().join("codex/work").to_string_lossy()
+    );
+    assert!(!nested.is_empty());
+    let ambiguous = format!(
+        "insert into workspace_checkouts values ('local-two','r2','{}')",
+        checkout.replace('\'', "''")
+    );
+    assert!(std::process::Command::new("sqlite3")
+        .arg(&db)
+        .arg(ambiguous)
+        .status()
+        .unwrap()
+        .success());
+    assert_eq!(s.route_env("claude", "checkout", &[], &env), "");
 }
