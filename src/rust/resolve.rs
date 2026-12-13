@@ -23,6 +23,21 @@ use crate::{id, paths, routes, session};
 /// `env_bound` is true when the agent's config directory is already set, which is
 /// how a repository binding arrives.
 pub fn decide(agent: &str, dir: &Path, session: Option<&str>, env_bound: bool) -> Option<String> {
+    choose(agent, dir, session, env_bound, true)
+}
+
+/// The same precedence, without writing any routing or session state.
+pub fn preview(agent: &str, dir: &Path, session: Option<&str>, env_bound: bool) -> Option<String> {
+    choose(agent, dir, session, env_bound, false)
+}
+
+fn choose(
+    agent: &str,
+    dir: &Path,
+    session: Option<&str>,
+    env_bound: bool,
+    persist: bool,
+) -> Option<String> {
     if let Some(forced) = std::env::var_os("CONDUCTOR_ACCOUNT") {
         let forced = forced.to_string_lossy().to_string();
         if !forced.is_empty() {
@@ -31,20 +46,17 @@ pub fn decide(agent: &str, dir: &Path, session: Option<&str>, env_bound: bool) -
     }
 
     if let Some(session) = session.and_then(id::session) {
-        if let Some(pinned) = paths::first_line(&session::pin_path(agent, session)) {
-            if let Some(valid) = id::profile_or_none(&pinned) {
-                if crate::debug::on() {
-                    crate::debug::line(&format!("router: pin {session} -> {valid}"));
-                }
-                return Some(valid.to_string());
+        if let Some(pinned) = session::pinned(agent, session) {
+            if crate::debug::on() {
+                crate::debug::line(&format!("router: pin {session} -> {pinned}"));
             }
+            return Some(pinned);
         }
     }
 
-    let found = routes::resolve(dir);
+    let found = routes::resolve(agent, dir);
     if let Some(m) = &found {
         if m.exact {
-            remember(agent, session, &m.profile);
             return Some(m.profile.clone());
         }
     }
@@ -60,27 +72,18 @@ pub fn decide(agent: &str, dir: &Path, session: Option<&str>, env_bound: bool) -
             crate::pending::peek(agent).unwrap_or_else(|| "none".into())
         ));
     }
-    if let Some(chosen) = crate::pending::take(agent, dir) {
-        remember(agent, session, &chosen);
-        return Some(chosen);
+    let chosen = if persist {
+        crate::pending::take(agent, dir)
+    } else {
+        crate::pending::would_take(agent, dir)
+    };
+    if chosen.is_some() {
+        return chosen;
     }
     if env_bound {
         return None;
     }
-    let profile = found.map(|m| m.profile)?;
-    remember(agent, session, &profile);
-    Some(profile)
-}
-
-fn remember(agent: &str, session: Option<&str>, profile: &str) {
-    let Some(session) = session.and_then(id::session) else {
-        return;
-    };
-    let dir = paths::session_dir().join(agent);
-    if std::fs::create_dir_all(&dir).is_err() {
-        return;
-    }
-    let _ = std::fs::write(dir.join(session), format!("{profile}\n"));
+    found.map(|m| m.profile)
 }
 
 /// The real agent, never this binary. An override for the tests, then a pinned

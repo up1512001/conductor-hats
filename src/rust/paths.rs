@@ -46,12 +46,16 @@ pub fn workspace_dir() -> PathBuf {
     normalize(&std::env::current_dir().unwrap_or_default())
 }
 
-/// Conductor passes `--session-id=`, and `--resume=` when picking a conversation
-/// back up. Either identifies the session a pin belongs to.
+/// Conductor can pass session identifiers in either equals or separate form.
 pub fn session_id(args: &[String]) -> Option<String> {
-    for flag in ["--session-id=", "--resume="] {
-        if let Some(v) = args.iter().find_map(|a| a.strip_prefix(flag)) {
-            if let Some(valid) = id::session(v) {
+    for flag in ["--session-id", "--resume"] {
+        for (i, arg) in args.iter().enumerate() {
+            let value = if arg == flag {
+                args.get(i + 1).map(String::as_str)
+            } else {
+                arg.strip_prefix(flag).and_then(|v| v.strip_prefix('='))
+            };
+            if let Some(valid) = value.and_then(id::session) {
                 return Some(valid.to_string());
             }
         }

@@ -11,7 +11,7 @@ pub fn install_bin() -> PathBuf {
 
 pub fn use_route(name: &str, agent: &str, dir: &Path) -> Result<(), String> {
     profile::require(agent, name)?;
-    store::write_route(&dir.to_string_lossy(), name)?;
+    store::write_route(agent, &dir.to_string_lossy(), name)?;
     let label = profile::label(agent, name).unwrap_or_default();
     let suffix = if label.is_empty() {
         String::new()
@@ -34,7 +34,7 @@ pub fn use_route(name: &str, agent: &str, dir: &Path) -> Result<(), String> {
 
 pub fn assign(key: &str, name: &str, agent: &str) -> Result<(), String> {
     profile::require(agent, name)?;
-    store::write_route(key, name)?;
+    store::write_route(agent, key, name)?;
     if key == "default" {
         println!("default account is now '{name}'");
     } else {
@@ -152,8 +152,8 @@ pub fn remove(name: &str, agent: &str, force: bool) -> Result<(), String> {
 
     let dir = paths::profile_dir(agent, name);
     id::contained(&paths::accounts_root().join(agent), &dir)?;
+    store::drop_routes_to(agent, name)?;
     std::fs::remove_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    store::drop_routes_to(name)?;
     println!("Removed the {agent} profile '{name}' and any routes pointing at it.");
     Ok(())
 }
@@ -263,23 +263,24 @@ fn warn_duplicate(agent: &str, name: &str, clash: &str, email: &str) {
 
 pub fn sessions(clear: bool) -> Result<(), String> {
     let dir = paths::session_dir();
-    if clear {
-        for agent in ["claude", "codex"] {
-            let _ = std::fs::remove_dir_all(dir.join(agent));
-        }
-        println!("cleared session pins");
-        return Ok(());
-    }
     for agent in ["claude", "codex"] {
         let Ok(entries) = std::fs::read_dir(dir.join(agent)) else {
             continue;
         };
         for entry in entries.flatten() {
             let name = entry.file_name().to_string_lossy().to_string();
-            if let Some(pinned) = paths::first_line(&entry.path()) {
+            if crate::id::session(&name).is_none() || !entry.path().is_file() {
+                continue;
+            }
+            if clear {
+                std::fs::remove_file(entry.path()).map_err(|e| e.to_string())?;
+            } else if let Some(pinned) = paths::first_line(&entry.path()) {
                 println!("{agent:<7} {name} -> {pinned}");
             }
         }
+    }
+    if clear {
+        println!("cleared session pins");
     }
     Ok(())
 }

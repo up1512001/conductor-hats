@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use crate::{lock, paths, profile, settings};
+use crate::{lock, paths, profile, routes, settings};
 
 pub fn ensure_root() -> Result<(), String> {
     let root = paths::accounts_root();
@@ -22,8 +22,8 @@ pub fn ensure_root() -> Result<(), String> {
     if !routes.is_file() {
         let _ = std::fs::write(
             &routes,
-            "# <workspace-or-repo-path><TAB><profile>     longest matching prefix wins\n\
-             # default<TAB><profile>                      fallback when nothing matches\n",
+            "# <agent><TAB><workspace-or-repo-path><TAB><profile>\n\
+             # <agent><TAB>default<TAB><profile>           fallback for that agent\n",
         );
     }
     Ok(())
@@ -53,32 +53,46 @@ fn mutate(keep: impl Fn(&str) -> bool, add: Option<String>) -> Result<(), String
     lock::write_atomic(&file, &body)
 }
 
-fn key_of(line: &str) -> &str {
-    line.split(['\t', ' ']).next().unwrap_or("")
-}
-
-/// One route per path, last write wins.
-pub fn write_route(key: &str, profile_name: &str) -> Result<(), String> {
-    let owned = key.to_string();
+/// One route per provider and path. A canonical match also replaces a route
+/// written through a symlink instead of leaving competing exact matches.
+pub fn write_route(agent: &str, key: &str, profile_name: &str) -> Result<(), String> {
     mutate(
-        move |line| key_of(line) != owned,
-        Some(format!("{key}\t{profile_name}")),
+        |line| !matches!(routes::parse(line), Some((a, p, _)) if a == agent && routes::same_key(p, key)),
+        Some(format!("{agent}\t{key}\t{profile_name}")),
     )
 }
 
-pub fn drop_route(key: &str) -> Result<(), String> {
-    let owned = key.to_string();
-    mutate(move |line| key_of(line) != owned, None)
+/// A composer choice may claim a new workspace, but must never overwrite a
+/// route explicitly written between the initial lookup and the claim.
+pub fn claim_route(agent: &str, key: &str, profile_name: &str) -> Result<String, String> {
+    ensure_root()?;
+    let file = paths::routes_file();
+    let _guard = lock::Lock::acquire(&file)?;
+    let mut body =
+        std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+    if let Some(m) = routes::resolve_text(agent, Path::new(key), &body) {
+        if m.exact {
+            return Ok(m.profile);
+        }
+    }
+    if !body.ends_with('\n') {
+        body.push('\n');
+    }
+    body.push_str(&format!("{agent}\t{key}\t{profile_name}\n"));
+    lock::write_atomic(&file, &body)?;
+    Ok(profile_name.to_string())
 }
 
-/// Every route pointing at a profile, so removing one leaves nothing dangling.
-pub fn drop_routes_to(profile_name: &str) -> Result<(), String> {
-    let owned = profile_name.to_string();
+pub fn drop_route(key: &str) -> Result<(), String> {
     mutate(
-        move |line| match line.split_once(['\t', ' ']) {
-            Some((_, rest)) => rest.trim() != owned,
-            None => true,
-        },
+        |line| !matches!(routes::parse(line), Some(("claude", p, _)) if routes::same_key(p, key)),
+        None,
+    )
+}
+
+pub fn drop_routes_to(agent: &str, profile_name: &str) -> Result<(), String> {
+    mutate(
+        |line| !matches!(routes::parse(line), Some((a, _, p)) if a == agent && p == profile_name),
         None,
     )
 }
@@ -172,7 +186,8 @@ pub fn repo_root(start: &Path) -> PathBuf {
 /// never exports a repository binding, because Conductor applies those itself.
 pub fn effective_dir(agent: &str, dir: &Path) -> Option<String> {
     if router_installed() {
-        if let Some(found) = crate::resolve::decide(agent, dir, None, false) {
+        let bound = settings::repo_binding(agent, &repo_root(dir));
+        if let Some(found) = crate::resolve::preview(agent, dir, None, bound.is_some()) {
             let path = paths::profile_dir(agent, &found);
             if path.is_dir() {
                 return Some(path.to_string_lossy().to_string());

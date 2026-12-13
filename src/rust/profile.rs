@@ -143,3 +143,50 @@ pub fn require(agent: &str, profile: &str) -> Result<(), String> {
 pub fn valid_name(name: &str) -> Result<(), String> {
     id::profile(name).map(|_| ())
 }
+
+/// Identifies a managed config directory, without trusting a profile name
+/// from an environment variable or accepting a different provider's path.
+pub fn configured_name(agent: &str, dir: &std::path::Path) -> Option<String> {
+    let root = paths::normalize(&paths::accounts_root().join(agent));
+    let dir = dir.canonicalize().ok()?;
+    if !dir.is_dir() {
+        return None;
+    }
+    let name = dir.strip_prefix(root).ok()?.to_str()?;
+    id::profile_or_none(name).map(str::to_string)
+}
+
+/// Detects credential configuration, not provider authentication. Shared
+/// settings are deliberately excluded from per-profile ownership.
+pub fn local_api_configured(agent: &str, name: &str) -> bool {
+    if agent != "claude" {
+        return false;
+    }
+    let file = paths::profile_dir(agent, name).join("settings.json");
+    if file.is_symlink() {
+        return false;
+    }
+    api_settings_configured(&file)
+}
+
+pub fn shared_api_configured() -> bool {
+    api_settings_configured(&paths::home().join(".claude/settings.json"))
+}
+
+fn api_settings_configured(file: &std::path::Path) -> bool {
+    let Ok(body) = std::fs::read_to_string(file) else {
+        return false;
+    };
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(&body) else {
+        return false;
+    };
+    let nonempty = |v: &serde_json::Value| v.as_str().is_some_and(|s| !s.trim().is_empty());
+    nonempty(&value["apiKeyHelper"])
+        || ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"]
+            .iter()
+            .any(|key| nonempty(&value["env"][*key]))
+}
+
+pub fn auth_configured(agent: &str, name: &str) -> bool {
+    signed_in(agent, name) || local_api_configured(agent, name)
+}

@@ -57,12 +57,6 @@ pub fn run(agent: &str, args: Vec<String>) -> ! {
     let (profile, binary, session) = decision;
 
     if let Some(profile) = profile {
-        /* Recorded here rather than inside the decision, because the decision
-         * returns early when a pin already answers it and a respawn under a pin
-         * is exactly when what the chat is running on changes. */
-        if let Some(id) = session.as_deref() {
-            crate::session::record_started(agent, id, &profile);
-        }
         let dir = paths::profile_dir(agent, &profile);
         if dir.is_dir() {
             std::env::set_var(var, &dir);
@@ -75,6 +69,17 @@ pub fn run(agent: &str, args: Vec<String>) -> ! {
         }
     }
 
+    if let Some(id) = session.as_deref() {
+        let selected = std::env::var_os(var)
+            .map(PathBuf::from)
+            .and_then(|dir| crate::profile::configured_name(agent, &dir));
+        if let Some(name) = selected {
+            crate::session::record_started(agent, id, &name);
+        } else {
+            crate::session::forget_started(agent, id);
+        }
+    }
+
     let binary = binary.unwrap_or_else(|| fallback_binary(agent));
     let err = Command::new(&binary)
         .args(&args)
@@ -82,6 +87,9 @@ pub fn run(agent: &str, args: Vec<String>) -> ! {
         .env(ROUTING, agent)
         .exec();
 
+    if let Some(id) = session.as_deref() {
+        crate::session::forget_started(agent, id);
+    }
     eprintln!("{agent}-router: could not exec {}: {err}", binary.display());
     std::process::exit(127);
 }

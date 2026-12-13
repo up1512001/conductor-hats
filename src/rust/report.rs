@@ -14,7 +14,9 @@ pub fn list(masked: bool) -> Result<(), String> {
         println!("{agent} profiles:");
         for name in &names {
             let label = store::label_for_display(agent, name, masked);
-            let shown = if !label.is_empty() {
+            let shown = if profile::local_api_configured(agent, name) {
+                "(API credentials configured; not verified)".into()
+            } else if !label.is_empty() {
                 label
             } else if profile::signed_in(agent, name) {
                 "(signed in, address not cached yet)".into()
@@ -92,17 +94,22 @@ pub fn which(dir: &Path, agent: &str) -> Result<(), String> {
     }
 
     match session::current(agent, dir) {
-        session::Current::Chat(live) => match session::pinned(agent, &live) {
-            Some(name) => println!("chat:       {name}   (pinned, {live})"),
-            None => println!("chat:       (follows the workspace, {live})"),
-        },
+        session::Current::Chat(live) => {
+            match session::pinned(agent, &live) {
+                Some(name) => println!("chat:       {name}   (pinned, {live})"),
+                None => println!("chat:       (follows the workspace, {live})"),
+            }
+            if let Some(name) = session::started(agent, &live) {
+                println!("started:    {name}   (last recorded spawn)");
+            }
+        }
         session::Current::Idle => println!("chat:       (none active here recently)"),
         session::Current::Ambiguous(n) => {
             println!("chat:       (ambiguous, {n} written at once)")
         }
     }
 
-    match routes::resolve(dir) {
+    match routes::resolve(agent, dir) {
         Some(m) if m.exact => println!("route:      {}   (this workspace)", m.profile),
         Some(m) => println!(
             "route:      {}   (inherited from a parent path or the default)",
@@ -125,7 +132,7 @@ pub fn which(dir: &Path, agent: &str) -> Result<(), String> {
     }
 
     println!();
-    match resolve::decide(agent, dir, None, false) {
+    match resolve::preview(agent, dir, None, binding.is_some()) {
         Some(name) => {
             let path = paths::profile_dir(agent, &name);
             println!("effective:  {name}");
@@ -222,7 +229,11 @@ pub fn json(dir: &Path, given: Option<&str>) -> Result<(), String> {
         /* A workspace created moments ago has no route yet, because nothing has
          * started an agent in it. It still has an account: the one chosen while
          * it was being created, which the first spawn will take. */
-        let current = crate::pending::for_display(agent, dir).unwrap_or(current);
+        let current = if store::router_installed() {
+            crate::pending::for_display(agent, dir).unwrap_or(current)
+        } else {
+            current
+        };
         let live = match named {
             Some(id) => id.to_string(),
             None => match session::current(agent, dir) {
@@ -247,7 +258,7 @@ pub fn json(dir: &Path, given: Option<&str>) -> Result<(), String> {
             .map(|name| Account {
                 email: profile::label(agent, &name).unwrap_or_default(),
                 active: name == current,
-                signed_in: profile::signed_in(agent, &name),
+                signed_in: profile::auth_configured(agent, &name),
                 name,
             })
             .collect();

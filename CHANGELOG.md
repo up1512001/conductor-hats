@@ -6,6 +6,22 @@ reasoning; this is the version-level view.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+- Separate explicit chat pins from newly recorded spawn accounts. Preserve
+  ambiguous legacy pins rather than silently moving conversations.
+- Scope routes by provider; keep legacy route rows readable.
+- Keep report commands read-only and respect exact routes over composer choices.
+- Recognize split session arguments and report unknown restart state. Add a
+  session-scoped restart fallback with explicit force for unavailable idle state.
+- Report profile-local API credential configuration without printing secrets.
+- Record inherited managed bindings and clear stale spawn records; preserve
+  launch history when clearing pins, ignore missing profiles, and restart when
+  unpinning into an explicit workspace route.
+- Preserve spaces in process discovery, scope restart checks to the provider and
+  workspace, and refuse stale or ambiguous idle status.
+- Warn about shared API settings and inherited credential variables.
+
 ## 0.7.1
 
 ### Fixed

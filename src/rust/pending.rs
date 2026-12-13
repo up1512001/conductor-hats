@@ -65,6 +65,9 @@ pub fn would_take(agent: &str, dir: &Path) -> Option<String> {
     let body = std::fs::read_to_string(path(agent)).ok()?;
     let mut lines = body.lines();
     let name = id::profile_or_none(lines.next()?)?.to_string();
+    if !paths::profile_dir(agent, &name).is_dir() {
+        return None;
+    }
     let here = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
     if lines.any(|before| Path::new(before) == here) {
         return None;
@@ -83,6 +86,9 @@ pub fn would_take(agent: &str, dir: &Path) -> Option<String> {
 /// A workspace that already existed reports neither. It has its own account and
 /// the choice is not for it.
 pub fn for_display(agent: &str, dir: &Path) -> Option<String> {
+    if crate::routes::resolve(agent, dir).is_some_and(|m| m.exact) {
+        return None;
+    }
     if let Some(name) = would_take(agent, dir) {
         return Some(name);
     }
@@ -90,7 +96,10 @@ pub fn for_display(agent: &str, dir: &Path) -> Option<String> {
         return None;
     }
     let first = paths::first_line(&path(agent))?;
-    id::profile_or_none(&first).map(str::to_string)
+    let name = id::profile_or_none(&first)?;
+    paths::profile_dir(agent, name)
+        .is_dir()
+        .then(|| name.to_string())
 }
 
 pub fn take(agent: &str, dir: &Path) -> Option<String> {
@@ -103,6 +112,5 @@ pub fn take(agent: &str, dir: &Path) -> Option<String> {
      * written below is what fixes each of them in place. */
     let name = would_take(agent, dir)?;
     let key = dir.to_string_lossy().to_string();
-    let _ = store::write_route(&key, &name);
-    Some(name)
+    store::claim_route(agent, &key, &name).ok()
 }
