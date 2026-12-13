@@ -118,6 +118,7 @@ fn stock_and_copy_contend_for_the_same_lock() {
         dst: probe.clone(),
         id: crate::DEV_ID.into(),
         force: false,
+        mode: super::DataMode::Isolated,
     })
     .unwrap();
 

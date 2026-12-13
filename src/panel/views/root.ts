@@ -1,6 +1,6 @@
 /** Level one: providers, the routing switch, and the placeholder states. */
 
-import { acct, cliPath, log, message } from "../cli.js";
+import { acct, cliPath, log, message, sharedDataMode } from "../cli.js";
 import {
   AGENT_ICON,
   AGENT_LABEL,
@@ -73,7 +73,9 @@ export function rootView(state: PanelState, host: HTMLElement): void {
   host.appendChild(toggle);
   if (window.__CONDUCTOR_DESKTOP_INTERNALS__) {
     host.appendChild(el("div", "cma-note",
-      "Routing is a global Conductor setting shared by both copies."));
+      sharedDataMode()
+        ? "Shared data: changes affect the original Conductor. Only one may run."
+        : "Routing is a global Conductor setting shared by both copies."));
   }
 
   host.appendChild(el("div", "cma-note", footText(state)));

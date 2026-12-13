@@ -43,13 +43,15 @@ Reporting
   doctor [path]                      check the setup end to end
 
 The panel inside Conductor
-  dev-app [--force]                  build an isolated Conductor copy
+  dev-app [--force] [--shared|--isolated]
+                                     build a copy (isolated by default)
   patch [--app PATH] [--i-know]      inject the account panel into it
   patch --script FILE [--asset KEY] [--prepend]
                                      inject something else, for diagnosis
   patch --with-panel --script FILE   keep the normal Electron panel as well
   revert [--app PATH]                restore the copy's original frontend
-  repatch [--keep-app|--no-launch]   rebuild and re-inject after an update
+  repatch [--keep-app|--no-launch] [--shared|--isolated]
+                                     rebuild, preserving the data mode
   assets [--app PATH] [PATTERN]      list the frontend assets in an app
   assets --dump PATTERN              print one asset, for diagnosis
   verify [--app PATH]                check a patched copy end to end
@@ -69,7 +71,10 @@ Routing
 Patching rewrites a signed application, so it works on a copy by default:
   {DEV_APP}
 For Tauri only, --i-know allows patching {REAL_APP}, which costs it notarization
-and keychain access. Electron requires an isolated copy.",
+and keychain access. Electron requires a separate bundle.
+Shared mode is experimental, ARM64 Conductor 0.105.0 only. Back up your
+data and quit the original and copy before rebuilding; they cannot run
+together in shared mode.",
         env!("CARGO_PKG_VERSION")
     );
 }

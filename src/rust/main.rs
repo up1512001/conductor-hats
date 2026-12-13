@@ -135,28 +135,27 @@ fn main() {
         return;
     }
 
-    if matches!(cmd, "dev-app" | "repatch") && rest.iter().any(|arg| arg == "--shared") {
-        eprintln!(
-            "hats: live shared-data mode is not verified; no application or database was changed"
-        );
-        std::process::exit(1);
-    }
-
     let result = match cmd {
-        "dev-app" => devapp::build(&devapp::Options {
-            src: args.src.clone(),
-            dst: args.app.clone(),
-            id: args.id.clone(),
-            force: args.force,
+        "dev-app" => electron::select_mode(&args.app, &rest).and_then(|mode| {
+            devapp::build(&devapp::Options {
+                src: args.src.clone(),
+                dst: args.app.clone(),
+                id: args.id.clone(),
+                force: args.force,
+                mode,
+            })
         }),
         "patch" => cmd_patch(&args),
         "revert" => cmd_revert(&args),
-        "repatch" => repatch::run(&repatch::Options {
-            app: args.app.clone(),
-            src: args.src.clone(),
-            id: args.id.clone(),
-            rebuild: args.rebuild,
-            launch: args.launch,
+        "repatch" => electron::select_mode(&args.app, &rest).and_then(|mode| {
+            repatch::run(&repatch::Options {
+                app: args.app.clone(),
+                src: args.src.clone(),
+                id: args.id.clone(),
+                rebuild: args.rebuild,
+                launch: args.launch,
+                mode,
+            })
         }),
         "workspaces" | "repos" => places::run(cmd),
         "database-check" => workspace_schema::check(),

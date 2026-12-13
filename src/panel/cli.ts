@@ -54,14 +54,20 @@ export function sh(command: string): Promise<string> {
     });
 }
 
+/** The archive records the data mode before the panel or boot guard runs. */
+export function sharedDataMode(): boolean {
+  return !!window.__CONDUCTOR_DESKTOP_INTERNALS__ &&
+    document.querySelector('meta[name="hats-data-mode"][content="shared"]') !== null;
+}
+
 export function acct(args: string): Promise<string> {
-  /* The Electron patcher only installs the panel in the isolated Hats copy.
-   * Scope each CLI invocation even if a login shell drops its native app env.
-   * A workspace or chat in the production database must never win by name. */
-  const copyData = '"$HOME/Library/Application Support/com.conductor.app.hats"';
+  const shared = sharedDataMode();
+  const appId = shared ? "com.conductor.app" : "com.conductor.app.hats";
+  const copyData = '"$HOME/Library/Application Support/' + appId + '"';
   const scope = window.__CONDUCTOR_DESKTOP_INTERNALS__
-    ? "CONDUCTOR_APP_IDENTIFIER=com.conductor.app.hats CONDUCTOR_APP_DATA_DIR=" +
-      copyData + " CONDUCTOR_DB=" + copyData + "/conductor.db "
+    ? "CONDUCTOR_APP_IDENTIFIER=" + appId + " CONDUCTOR_APP_DATA_DIR=" +
+      copyData + " CONDUCTOR_DB=" + copyData + "/conductor.db " +
+      "CONDUCTOR_HATS_SHARED_DATA=" + (shared ? "1" : "0") + " "
     : "";
   return sh(scope + CLI + " " + args);
 }

@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use super::{identity, open_checked, save, MAIN};
+use super::{identity, mode, open_checked, save, shared_layout, MAIN};
 use crate::{devapp, sign};
 
 struct Stage(PathBuf, std::cell::Cell<bool>);
@@ -153,7 +153,16 @@ fn build_inner(opts: &devapp::Options, with_panel: bool) -> Result<(), String> {
     sign::verify(&src)?;
     let mut archive = open_checked(&src)?;
     let source_hash = archive.original_hash()?;
+    let shared = opts.mode == mode::DataMode::Shared;
+    if shared {
+        shared_layout::prepare(&src)?;
+    }
     let main = identity::rewrite(&archive.text(MAIN)?)?;
+    let main = if shared {
+        shared_layout::rewrite(&main, &src)?
+    } else {
+        main
+    };
     let main = format!("{main}\nconst __hatsSourceAsarHash = {source_hash:?};\n");
     archive.replace(MAIN, main.as_bytes())?;
     let stage = Stage::new(&opts.dst)?;
@@ -191,15 +200,26 @@ fn build_inner(opts: &devapp::Options, with_panel: bool) -> Result<(), String> {
         None
     };
     save(&staged, &archive)?;
-    sign::resign_electron_bundle(&staged)?;
-    open_checked(&staged)?.verify(MAIN)?;
+    sign::resign_electron_bundle(&staged, shared)?;
+    let checked = open_checked(&staged)?;
+    checked.verify(MAIN)?;
+    mode::verify(&staged, &checked.text(MAIN)?)?;
     if let Some((path, bytes)) = backup {
         super::verify(&staged)?;
         crate::lock::write_atomic_bytes(&path, &bytes)?;
     }
+    ensure_stopped(&opts.dst)?;
+    if shared {
+        shared_layout::prepare(&src)?;
+    }
     swap(&stage, &staged, &opts.dst)?;
     devapp::register(&opts.dst);
     println!("Electron development copy: {}", opts.dst.display());
-    println!("Isolated application identifier: {}", identity::COPY_ID);
+    println!("Application identifier: {}", identity::COPY_ID);
+    println!("Data mode: {}", opts.mode.name());
+    if shared {
+        println!("Shared mode uses your existing live Conductor data. Quit stock before opening the copy.");
+        println!("Back up your data first. Changes made in shared mode also affect stock.");
+    }
     Ok(())
 }

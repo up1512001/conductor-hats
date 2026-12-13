@@ -24,6 +24,7 @@ pub struct Options {
     pub dst: PathBuf,
     pub id: String,
     pub force: bool,
+    pub mode: crate::electron::DataMode,
 }
 
 /// Occurrences of the identifier are chosen by what surrounds them, never
@@ -90,6 +91,9 @@ pub fn build(opts: &Options) -> Result<(), String> {
     if crate::electron::is_app(&opts.src) {
         return crate::electron::build(opts);
     }
+    if opts.mode == crate::electron::DataMode::Shared {
+        return Err("shared-data mode requires the pinned Electron release; no application changed".into());
+    }
     let new_id = opts.id.as_bytes();
     if new_id.len() != OLD_ID.len() {
         return Err(format!(
@@ -140,6 +144,7 @@ pub fn build(opts: &Options) -> Result<(), String> {
             dst: staged.to_path_buf(),
             id: opts.id.clone(),
             force: false,
+            mode: opts.mode,
         };
         rewrite(&staged_options, new_id)
     })?;

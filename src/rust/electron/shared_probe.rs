@@ -135,6 +135,7 @@ fn shared_native_data_round_trip() {
         dst: copy.clone(),
         id: crate::DEV_ID.into(),
         force: false,
+        mode: super::DataMode::Isolated,
     })
     .unwrap();
     let mut archive = open_checked(&copy).unwrap();

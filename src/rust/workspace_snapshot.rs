@@ -70,7 +70,7 @@ fn unlinked(db: &Path) -> Result<(), String> {
 
 /// Require the native owner to have quit. A read transaction remains
 /// consistent even if a process starts after this check.
-fn offline(db: &Path) -> Result<(), String> {
+pub(crate) fn offline(db: &Path) -> Result<(), String> {
     unlinked(db)?;
     let mut command = Command::new("/usr/sbin/lsof");
     command.arg("-t").arg(db);

@@ -3,12 +3,13 @@
 mod archive;
 mod bundle;
 mod identity;
+mod mode;
+mod scope;
 mod scripts;
+mod shared_layout;
 
 #[cfg(test)]
 mod lock_probe;
-#[cfg(test)]
-mod shared_layout;
 #[cfg(test)]
 mod shared_probe;
 
@@ -20,34 +21,9 @@ use archive::Archive;
 
 pub use bundle::{build, rebuild};
 pub(crate) use bundle::{ensure_stopped, stage_copy};
+pub(crate) use mode::{current_mode, select_mode, DataMode};
+pub use scope::{copy_database, isolated_scope, scoped_identifier};
 pub(crate) use scripts::patch_scripts;
-
-/// The native server identifies the data source for CLI calls and agents.
-/// A terminal mobile listener also carries the exact database it adopted.
-pub fn scoped_identifier() -> Option<&'static str> {
-    match std::env::var("CONDUCTOR_APP_IDENTIFIER").as_deref() {
-        Ok(identity::COPY_ID) => Some(identity::COPY_ID),
-        Ok("com.conductor.app") => Some("com.conductor.app"),
-        _ => {
-            let db = std::env::var_os("CONDUCTOR_DB").map(PathBuf::from)?;
-            [identity::COPY_ID, "com.conductor.app"]
-                .into_iter()
-                .find(|id| db == data_dir(id).join("conductor.db"))
-        }
-    }
-}
-
-fn data_dir(id: &str) -> PathBuf {
-    crate::paths::home().join("Library/Application Support").join(id)
-}
-
-pub fn copy_database() -> Option<PathBuf> {
-    scoped_identifier().map(|id| data_dir(id).join("conductor.db"))
-}
-
-pub fn isolated_scope() -> bool {
-    scoped_identifier() == Some(identity::COPY_ID)
-}
 
 const HTML: &str = "frontend/index.html";
 const MAIN: &str = "main.cjs";
@@ -136,9 +112,14 @@ fn install_panel(archive: &mut Archive) -> Result<(), String> {
     archive.verify(&format!("frontend/{}", entry.trim_start_matches('/')))?;
     archive.insert(PANEL, patch::PANEL.as_bytes())?;
     archive.insert(GUARD, patch::GUARD.as_bytes())?;
+    let meta = if mode::from_main(&archive.text(MAIN)?) == mode::DataMode::Shared {
+        mode::SHARED_META
+    } else {
+        ""
+    };
     archive.replace(
         HTML,
-        html.replace("</head>", &format!("{TAGS}</head>"))
+        html.replace("</head>", &format!("{meta}{TAGS}</head>"))
             .as_bytes(),
     )?;
     Ok(())
@@ -154,7 +135,7 @@ fn copy_only(app: &Path) -> Result<(), String> {
             "Electron patching requires an isolated Hats copy; run hats dev-app first".into(),
         );
     }
-    identity::verify(&open_checked(app)?.text(MAIN)?)
+    mode::verify(app, &open_checked(app)?.text(MAIN)?).map(|_| ())
 }
 
 fn pristine_for_patch(app: &Path) -> Result<Archive, String> {
@@ -222,7 +203,7 @@ pub fn revert(app: &Path) -> Result<(), String> {
         open_checked(staged)?.verify(HTML)
     })?;
     devapp::register(app);
-    println!("    restored isolated Electron frontend");
+    println!("    restored Electron frontend without changing its data mode");
     Ok(())
 }
 
@@ -231,8 +212,10 @@ pub fn verify(app: &Path) -> Result<(), String> {
     for entry in [MAIN, PRELOAD, HTML, PANEL, GUARD] {
         archive.verify(entry)?;
     }
-    identity::verify(&archive.text(MAIN)?)?;
-    if !archive.text(HTML)?.contains(TAGS)
+    let mode = mode::verify(app, &archive.text(MAIN)?)?;
+    let html = archive.text(HTML)?;
+    if html.contains(mode::SHARED_META) != (mode == mode::DataMode::Shared)
+        || !html.contains(TAGS)
         || !archive.text(PANEL)?.contains(patch::MARKER)
         || devapp::bundle_id(app).as_deref() != Some(identity::COPY_ID)
         || devapp::url_scheme(app).as_deref() != Some("conductor-dev")
@@ -241,6 +224,7 @@ pub fn verify(app: &Path) -> Result<(), String> {
     }
     crate::sign::verify_electron(app)?;
     println!("    Electron identity, ASAR SHA-256 hashes and signature valid");
+    println!("    data mode: {}", mode.name());
     Ok(())
 }
 

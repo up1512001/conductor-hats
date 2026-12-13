@@ -17,7 +17,7 @@ use std::process::Command;
 
 use crate::devapp;
 
-const LEAKED: [&str; 19] = [
+const LEAKED: [&str; 20] = [
     "CONDUCTOR_ACCOUNTS_ROUTING",
     "CONDUCTOR_ACCOUNTS_DEPTH",
     "CONDUCTOR_WORKSPACE_PATH",
@@ -37,6 +37,7 @@ const LEAKED: [&str; 19] = [
     "CONDUCTOR_KNOWN_LOG_STRINGS_PATH",
     "CONDUCTOR_AGENT_BIN_DIR",
     "CONDUCTOR_DB",
+    "CONDUCTOR_HATS_SHARED_DATA",
 ];
 
 pub struct Options {
@@ -45,6 +46,7 @@ pub struct Options {
     pub id: String,
     pub rebuild: bool,
     pub launch: bool,
+    pub mode: crate::electron::DataMode,
 }
 
 pub fn run(opts: &Options) -> Result<(), String> {
@@ -73,8 +75,21 @@ pub fn run(opts: &Options) -> Result<(), String> {
         ));
     }
 
-    println!("==> Quitting {}", opts.app.display());
-    quit(&opts.app);
+    let existing_mode = crate::electron::current_mode(&opts.app)?;
+    if !opts.rebuild && existing_mode != opts.mode {
+        return Err("changing data mode requires a rebuild; omit --keep-app".into());
+    }
+    if opts.mode == crate::electron::DataMode::Shared && !crate::electron::is_app(&opts.src) {
+        return Err("shared-data mode requires the pinned Electron release; no application changed".into());
+    }
+    if existing_mode == crate::electron::DataMode::Shared
+        || opts.mode == crate::electron::DataMode::Shared
+    {
+        crate::electron::ensure_stopped(&opts.app)?;
+    } else {
+        println!("==> Quitting {}", opts.app.display());
+        quit(&opts.app);
+    }
 
     let electron_rebuild = opts.rebuild && crate::electron::is_app(&opts.src);
     if opts.rebuild {
@@ -84,6 +99,7 @@ pub fn run(opts: &Options) -> Result<(), String> {
             dst: opts.app.clone(),
             id: opts.id.clone(),
             force: true,
+            mode: opts.mode,
         };
         if electron_rebuild {
             crate::electron::rebuild(&copy)?;

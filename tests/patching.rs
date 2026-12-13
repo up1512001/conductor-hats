@@ -171,7 +171,7 @@ fn repatch_refuses_to_rebuild_the_real_application_onto_itself() {
 fn the_no_launch_hint_scrubs_everything_the_relaunch_does() {
     let body = std::fs::read_to_string(common::repo().join("src/rust/repatch.rs")).unwrap();
     let leaked = body
-        .split("const LEAKED: [&str; 19] = [")
+        .split("const LEAKED: [&str; 20] = [")
         .nth(1)
         .and_then(|rest| rest.split("];").next())
         .expect("the leaked list");
@@ -180,7 +180,7 @@ fn the_no_launch_hint_scrubs_everything_the_relaunch_does() {
         .filter_map(|line| line.trim().strip_prefix('"'))
         .filter_map(|line| line.split('"').next())
         .collect();
-    assert_eq!(names.len(), 19, "the leaked list changed shape: {names:?}");
+    assert_eq!(names.len(), 20, "the leaked list changed shape: {names:?}");
     assert!(names.contains(&"CONDUCTOR_APP_IDENTIFIER"));
     assert!(names.contains(&"CONDUCTOR_APP_DATA_DIR"));
     assert!(names.contains(&"CONDUCTOR_DB"));
@@ -203,7 +203,7 @@ fn the_no_launch_hint_scrubs_everything_the_relaunch_does() {
 }
 
 #[test]
-fn unsupported_shared_mode_never_silently_creates_an_isolated_copy() {
+fn unsupported_shared_source_never_silently_creates_an_isolated_copy() {
     let s = Sandbox::new();
     let app = s.path("Existing.app");
     std::fs::create_dir_all(&app).unwrap();
@@ -213,11 +213,13 @@ fn unsupported_shared_mode_never_silently_creates_an_isolated_copy() {
             command,
             "--shared",
             "--force",
+            "--src",
+            &s.path("Unsupported.app").to_string_lossy(),
             "--app",
             &app.to_string_lossy(),
         ])
         .failed()
-        .says("live shared-data mode is not verified");
+        .says("shared-data mode requires the pinned Electron release");
         assert_eq!(
             std::fs::read_to_string(app.join("keep")).unwrap(),
             "original"
