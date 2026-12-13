@@ -46,7 +46,7 @@ pub(super) fn rewrite(main: &str, stock: &Path) -> Result<String, String> {
     println!("Shared source fingerprints: ASAR={asar}, native={native}");
     let resources = serde_json::to_string(&resources).map_err(|e| e.to_string())?;
     let setup = r#"
-const __hatsSharedFs = require("node:fs");
+const __hatsSharedFs = require("original-fs");
 const __hatsSharedPath = require("node:path");
 const __hatsSharedCrypto = require("node:crypto");
 const __hatsStockResources = __STOCK_RESOURCES__;
@@ -70,8 +70,6 @@ try {
     __hatsSharedExit(1, "stock-native-fingerprint-mismatch");
   }
   __hatsPreflightStage = "stock-path-resolution";
-  // The experiment runs only against a synthetic HOME on a disposable runner.
-  // Report resolved directories, never database rows or credentials.
   const expectedData = __hatsSharedPath.join(process.env.HOME, "Library/Application Support/com.conductor.app");
   console.info("[hats-shared] paths:" + JSON.stringify({
     appData: paths.appData,
