@@ -183,7 +183,10 @@ pub fn follow_workspace(agent: &str, session: &str) {
     let Some(first) = runs.first() else {
         return;
     };
-    if runs.iter().any(|run| !same(&run.workspace, &first.workspace)) {
+    if runs
+        .iter()
+        .any(|run| !same(&run.workspace, &first.workspace))
+    {
         return;
     }
     let Some(route) = crate::routes::resolve(agent, std::path::Path::new(&first.workspace)) else {
@@ -192,7 +195,9 @@ pub fn follow_workspace(agent: &str, session: &str) {
     if route.exact {
         let outcome = move_now_or_later(agent, &route.profile, session);
         if matches!(outcome, Outcome::UnknownState | Outcome::Failed) {
-            eprintln!("Could not confirm the restart; check the chat and use hats restart if needed.");
+            eprintln!(
+                "Could not confirm the restart; check the chat and use hats restart if needed."
+            );
         }
     }
 }

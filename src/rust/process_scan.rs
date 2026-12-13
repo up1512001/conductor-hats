@@ -32,7 +32,10 @@ fn assignments(line: &str) -> Vec<(usize, &str, usize)> {
 }
 
 fn value<'a>(line: &'a str, fields: &[(usize, &str, usize)], key: &str) -> Option<&'a str> {
-    let mut found = fields.iter().enumerate().filter(|(_, field)| field.1 == key);
+    let mut found = fields
+        .iter()
+        .enumerate()
+        .filter(|(_, field)| field.1 == key);
     let (index, field) = found.next()?;
     if found.next().is_some() {
         return None;
@@ -111,9 +114,8 @@ mod tests {
         let line = "123 /usr/local/bin/claude --resume=chat-123 \
                     CONDUCTOR_WORKSPACE_PATH=/tmp/one";
         assert!(parse("claude", line).is_none());
-        let line = format!(
-            "{line} CONDUCTOR_ACCOUNTS_ROUTING=claude CONDUCTOR_WORKSPACE_PATH=/tmp/two"
-        );
+        let line =
+            format!("{line} CONDUCTOR_ACCOUNTS_ROUTING=claude CONDUCTOR_WORKSPACE_PATH=/tmp/two");
         assert!(parse("claude", &line).is_none());
     }
 }
