@@ -84,7 +84,11 @@ pub fn prepare(db: &Path, sql: &str, mode: &str) -> Option<String> {
     let cloud_id = if project { "w.id" } else { "null" };
     let group = field(
         &cols,
-        if project { "project_id" } else { "repository_id" },
+        if project {
+            "project_id"
+        } else {
+            "repository_id"
+        },
         "w",
     );
     let kind = if project { "project" } else { "repository" };

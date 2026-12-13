@@ -67,12 +67,11 @@ fn resolves_local_and_cloud_workspace_ids_and_project_paths() {
             .trim(),
         "/tmp/repo-a"
     );
-    assert!(
-        s.hats_env(&["resolve-project", "p2"], &env)
-            .ok()
-            .stdout
-            .is_empty()
-    );
+    assert!(s
+        .hats_env(&["resolve-project", "p2"], &env)
+        .ok()
+        .stdout
+        .is_empty());
     assert_eq!(
         s.hats_env(&["resolve-session", "s2"], &env)
             .ok()
@@ -97,8 +96,7 @@ fn chat_history_and_mobile_routes_preserve_the_project_and_local_id() {
     assert_eq!(chats[1]["workspace_id"], "local-two");
     assert_eq!(chats[1]["effort"], "high");
     s.hats_env(&["transcript", "s1"], &env).ok().says("hello");
-    s.hats_env(&["remote", "enqueue", "s2", "reply"], &env)
-        .ok();
+    s.hats_env(&["remote", "enqueue", "s2", "reply"], &env).ok();
     let route = s
         .hats_env(&["remote", "next", "cloud-two"], &env)
         .ok()
@@ -120,10 +118,9 @@ fn ambiguous_cloud_and_local_ids_are_never_chosen() {
         .unwrap();
     assert!(result.status.success());
     let env = [("CONDUCTOR_DB", db.as_str())];
-    assert!(
-        s.hats_env(&["resolve", "local-two"], &env)
-            .ok()
-            .stdout
-            .is_empty()
-    );
+    assert!(s
+        .hats_env(&["resolve", "local-two"], &env)
+        .ok()
+        .stdout
+        .is_empty());
 }
