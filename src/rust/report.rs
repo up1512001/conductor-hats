@@ -14,10 +14,10 @@ pub fn list(masked: bool) -> Result<(), String> {
         println!("{agent} profiles:");
         for name in &names {
             let label = store::label_for_display(agent, name, masked);
-            let shown = if !label.is_empty() {
-                label
-            } else if profile::local_api_configured(agent, name) {
+            let shown = if profile::local_api_configured(agent, name) {
                 "(API credentials configured; not verified)".into()
+            } else if !label.is_empty() {
+                label
             } else if profile::signed_in(agent, name) {
                 "(signed in, address not cached yet)".into()
             } else {
@@ -94,10 +94,15 @@ pub fn which(dir: &Path, agent: &str) -> Result<(), String> {
     }
 
     match session::current(agent, dir) {
-        session::Current::Chat(live) => match session::pinned(agent, &live) {
-            Some(name) => println!("chat:       {name}   (pinned, {live})"),
-            None => println!("chat:       (follows the workspace, {live})"),
-        },
+        session::Current::Chat(live) => {
+            match session::pinned(agent, &live) {
+                Some(name) => println!("chat:       {name}   (pinned, {live})"),
+                None => println!("chat:       (follows the workspace, {live})"),
+            }
+            if let Some(name) = session::started(agent, &live) {
+                println!("started:    {name}   (last recorded spawn)");
+            }
+        }
         session::Current::Idle => println!("chat:       (none active here recently)"),
         session::Current::Ambiguous(n) => {
             println!("chat:       (ambiguous, {n} written at once)")

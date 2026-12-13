@@ -60,15 +60,23 @@ pub fn run(agent: &str, args: Vec<String>) -> ! {
         let dir = paths::profile_dir(agent, &profile);
         if dir.is_dir() {
             std::env::set_var(var, &dir);
-            if let Some(id) = session.as_deref() {
-                crate::session::record_started(agent, id, &profile);
-            }
         } else {
             eprintln!(
                 "{agent}-router: profile '{profile}' has no config dir at {} \
                  (using the account already configured)",
                 dir.display()
             );
+        }
+    }
+
+    if let Some(id) = session.as_deref() {
+        let selected = std::env::var_os(var)
+            .map(PathBuf::from)
+            .and_then(|dir| crate::profile::configured_name(agent, &dir));
+        if let Some(name) = selected {
+            crate::session::record_started(agent, id, &name);
+        } else {
+            crate::session::forget_started(agent, id);
         }
     }
 
@@ -79,6 +87,9 @@ pub fn run(agent: &str, args: Vec<String>) -> ! {
         .env(ROUTING, agent)
         .exec();
 
+    if let Some(id) = session.as_deref() {
+        crate::session::forget_started(agent, id);
+    }
     eprintln!("{agent}-router: could not exec {}: {err}", binary.display());
     std::process::exit(127);
 }

@@ -146,6 +146,7 @@ fn started_path(agent: &str, session: &str) -> PathBuf {
 
 /// The account the agent for this chat took when it spawned.
 pub fn started(agent: &str, session: &str) -> Option<String> {
+    let session = id::session(session)?;
     let found = paths::first_line(&started_path(agent, session))?;
     id::profile_or_none(&found).map(str::to_string)
 }
@@ -167,8 +168,7 @@ pub fn record_started(agent: &str, session: &str, name: &str) {
     let _ = crate::lock::write_atomic(&path, &format!("{name}\n"));
 }
 
-/// Drops the record once no agent is running for the chat, so the panel shows
-/// the account the chat continues on rather than one whose process is gone.
+/// Clears the record when a managed launch is forgotten or an agent fails to start.
 pub fn forget_started(agent: &str, session: &str) {
     if let Some(session) = id::session(session) {
         let _ = std::fs::remove_file(started_path(agent, session));
@@ -176,8 +176,12 @@ pub fn forget_started(agent: &str, session: &str) {
 }
 
 pub fn pinned(agent: &str, session: &str) -> Option<String> {
+    let session = id::session(session)?;
     let found = paths::first_line(&pin_path(agent, session))?;
-    id::profile_or_none(&found).map(str::to_string)
+    let name = id::profile_or_none(&found)?;
+    paths::profile_dir(agent, name)
+        .is_dir()
+        .then(|| name.to_string())
 }
 
 /// Pins a chat to a profile.
@@ -218,6 +222,7 @@ pub fn unpin(agent: &str, session: &str) -> Result<(), String> {
     }
     std::fs::remove_file(&path).map_err(|e| format!("{}: {e}", path.display()))?;
     println!("Unpinned. That chat follows the workspace again from its next start.");
+    crate::respawn::follow_workspace(agent, session);
     Ok(())
 }
 

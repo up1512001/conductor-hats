@@ -64,7 +64,7 @@ pub(crate) fn databases() -> Vec<PathBuf> {
     found
 }
 
-fn ask(db: &Path, sql: &str, mode: &str) -> Option<Vec<String>> {
+pub(crate) fn ask(db: &Path, sql: &str, mode: &str) -> Option<Vec<String>> {
     let uri = format!("file:{}?{mode}", db.display());
     let out = Command::new("sqlite3").arg(uri).arg(sql).output().ok()?;
     if !out.status.success() {

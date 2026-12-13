@@ -149,6 +149,22 @@ pub fn doctor(dir: &Path) -> Result<(), String> {
         }
     }
 
+    if profile::shared_api_configured() {
+        println!("warn:     shared Claude settings contain API credentials or an API key helper");
+        println!("          profiles linked to these settings may use the same credentials");
+        ok = false;
+    }
+    for key in [
+        "ANTHROPIC_API_KEY",
+        "ANTHROPIC_AUTH_TOKEN",
+        "CLAUDE_CODE_OAUTH_TOKEN",
+    ] {
+        if std::env::var_os(key).is_some_and(|value| !value.is_empty()) {
+            println!("warn:     {key} is set in this environment and may override profile authentication");
+            ok = false;
+        }
+    }
+
     let mut seen: Vec<(String, String)> = Vec::new();
     for agent in ["claude", "codex"] {
         for name in paths::profiles(agent) {

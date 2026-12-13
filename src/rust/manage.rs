@@ -263,23 +263,24 @@ fn warn_duplicate(agent: &str, name: &str, clash: &str, email: &str) {
 
 pub fn sessions(clear: bool) -> Result<(), String> {
     let dir = paths::session_dir();
-    if clear {
-        for agent in ["claude", "codex"] {
-            let _ = std::fs::remove_dir_all(dir.join(agent));
-        }
-        println!("cleared session pins");
-        return Ok(());
-    }
     for agent in ["claude", "codex"] {
         let Ok(entries) = std::fs::read_dir(dir.join(agent)) else {
             continue;
         };
         for entry in entries.flatten() {
             let name = entry.file_name().to_string_lossy().to_string();
-            if let Some(pinned) = paths::first_line(&entry.path()) {
+            if crate::id::session(&name).is_none() || !entry.path().is_file() {
+                continue;
+            }
+            if clear {
+                std::fs::remove_file(entry.path()).map_err(|e| e.to_string())?;
+            } else if let Some(pinned) = paths::first_line(&entry.path()) {
                 println!("{agent:<7} {name} -> {pinned}");
             }
         }
+    }
+    if clear {
+        println!("cleared session pins");
     }
     Ok(())
 }

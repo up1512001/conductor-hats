@@ -41,9 +41,9 @@ pub fn resolve_text(agent: &str, dir: &Path, text: &str) -> Option<Match> {
         if provider != agent {
             continue;
         }
-        let Some(profile) = id::profile_or_none(profile) else {
+        if !paths::profile_dir(agent, profile).is_dir() {
             continue;
-        };
+        }
         if path == "default" {
             fallback = Some(profile.to_string());
             continue;

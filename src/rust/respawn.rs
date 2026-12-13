@@ -16,6 +16,8 @@ use std::time::{Duration, Instant};
 
 use crate::{paths, places};
 
+pub(crate) use crate::process_scan::scan;
+
 const POLL: Duration = Duration::from_secs(2);
 const PATIENCE: Duration = Duration::from_secs(2 * 60 * 60);
 
@@ -35,87 +37,86 @@ pub enum Outcome {
 
 /// Moves `session`'s running agent to `profile` as soon as that is safe.
 pub fn move_now_or_later(agent: &str, profile: &str, session: &str) -> Outcome {
-    let want = paths::profile_dir(agent, profile);
-    let stale = agents_off(agent, session, &want.to_string_lossy());
-    if stale.is_empty() {
-        if running(agent, session) {
-            return Outcome::AlreadyThere;
-        }
+    let runs = agents(agent, session);
+    let Some(first) = runs.first() else {
         return Outcome::NotRunning;
+    };
+    let workspace = &first.workspace;
+    if runs.iter().any(|run| !same(&run.workspace, workspace)) {
+        return Outcome::UnknownState;
     }
-    if idle(session) {
+    let want = paths::profile_dir(agent, profile);
+    let stale = agents_off(agent, session, workspace, &want.to_string_lossy());
+    if stale.is_empty() {
+        return Outcome::AlreadyThere;
+    }
+    if idle(agent, session, workspace) {
         return if stop(&stale) {
-            forget(agent, session);
             Outcome::Restarted
         } else {
             Outcome::Failed
         };
     }
-    if !wait_detached(agent, profile, session) {
+    if !wait_detached(agent, profile, session, workspace) {
         return Outcome::Failed;
     }
-    if status(session).is_empty() {
+    if status(agent, session, workspace).len() != 1 {
         Outcome::UnknownState
     } else {
         Outcome::AfterTurn
     }
 }
 
-/// `hats respawn-when-idle <agent> <profile> <session>`, the detached half.
+/// `hats respawn-when-idle <agent> <profile> <session> <workspace>`, the detached half.
 pub fn run(rest: &[String]) -> Result<(), String> {
     match (
         rest.first(),
         rest.get(1),
         rest.get(2).and_then(|s| crate::id::session(s)),
+        rest.get(3),
     ) {
-        (Some(agent), Some(profile), Some(session)) => {
-            wait_then_move(agent, profile, session);
+        (Some(agent), Some(profile), Some(session), Some(workspace)) => {
+            crate::id::agent(agent)?;
+            crate::profile::require(agent, profile)?;
+            wait_then_move(agent, profile, session, workspace);
             Ok(())
         }
-        _ => Err("usage: hats respawn-when-idle <agent> <profile> <session>".into()),
+        _ => Err("usage: hats respawn-when-idle <agent> <profile> <session> <workspace>".into()),
     }
 }
 
 /// The detached half: waits for the turn to end, then stops the agent.
-fn wait_then_move(agent: &str, profile: &str, session: &str) {
+fn wait_then_move(agent: &str, profile: &str, session: &str, workspace: &str) {
     let want = paths::profile_dir(agent, profile)
         .to_string_lossy()
         .to_string();
     let started = Instant::now();
     while started.elapsed() < PATIENCE {
-        match crate::session::pinned(agent, session) {
-            Some(other) if other != profile => return,
-            _ => {}
+        let target = crate::session::pinned(agent, session).or_else(|| {
+            crate::routes::resolve(agent, std::path::Path::new(workspace))
+                .filter(|route| route.exact)
+                .map(|route| route.profile)
+        });
+        if target.as_deref() != Some(profile) {
+            return;
         }
-        let stale = agents_off(agent, session, &want);
-        if crate::session::pinned(agent, session).is_none() {
-            let matching = scan(agent).into_iter().any(|run| {
-                stale.contains(&run.pid)
-                    && !run.workspace.is_empty()
-                    && crate::routes::resolve(agent, std::path::Path::new(&run.workspace))
-                        .is_some_and(|m| m.profile == profile)
-            });
-            if !matching {
-                return;
-            }
-        }
+        let stale = agents_off(agent, session, workspace, &want);
         if stale.is_empty() {
             return;
         }
-        if idle(session) && stop(&stale) {
-            forget(agent, session);
+        if idle(agent, session, workspace) && stop(&stale) {
             return;
         }
         std::thread::sleep(POLL);
     }
 }
 
-fn wait_detached(agent: &str, profile: &str, session: &str) -> bool {
+fn wait_detached(agent: &str, profile: &str, session: &str, workspace: &str) -> bool {
     let Ok(me) = std::env::current_exe() else {
         return false;
     };
     Command::new(me)
-        .args(["respawn-when-idle", agent, profile, session])
+        .args(["respawn-when-idle", agent, profile, session, workspace])
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -124,17 +125,30 @@ fn wait_detached(agent: &str, profile: &str, session: &str) -> bool {
         .is_ok()
 }
 
-/// Whether Conductor records the chat as idle. Unknown counts as busy.
-fn status(session: &str) -> Vec<String> {
+/// Only a live, unambiguous status for this provider and workspace can
+/// authorize a restart. Never use the immutable database fallback here.
+fn status(agent: &str, session: &str, workspace: &str) -> Vec<String> {
+    if crate::id::agent(agent).is_err() || crate::id::session(session).is_none() {
+        return Vec::new();
+    }
     let sql = format!(
-        "select status from sessions where id = '{session}' or claude_session_id = '{session}'"
+        "select s.status, w.workspace_path from sessions s join workspaces w on w.id = s.workspace_id \
+         where s.agent_type = '{agent}' and (s.id = '{session}' or s.claude_session_id = '{session}')"
     );
-    places::rows(&sql)
+    places::databases()
+        .iter()
+        .filter_map(|db| places::ask(db, &sql, "mode=ro"))
+        .flatten()
+        .filter_map(|row| {
+            let (state, path) = row.split_once('|')?;
+            same(path, workspace).then(|| state.to_string())
+        })
+        .collect()
 }
 
-pub(crate) fn idle(session: &str) -> bool {
-    let rows = status(session);
-    !rows.is_empty() && rows.iter().all(|s| s == "idle")
+pub(crate) fn idle(agent: &str, session: &str, workspace: &str) -> bool {
+    let rows = status(agent, session, workspace);
+    rows.len() == 1 && rows[0] == "idle"
 }
 
 /// Every id this chat can appear under on an agent's command line.
@@ -154,71 +168,33 @@ pub(crate) fn ids(session: &str) -> Vec<String> {
     out
 }
 
-/// One running agent: its pid, the chat id on its command line, its config
-/// directory and the workspace Conductor started it in.
-pub(crate) struct Running {
-    pub(crate) pid: String,
-    pub(crate) session: String,
-    pub(crate) config: String,
-    pub(crate) workspace: String,
-}
-
-/// Every running agent Conductor started through the router.
-///
-/// The executable is everything before the first flag, because Conductor's copy
-/// lives under "Application Support" and a space splits it. `-E` appends the
-/// environment, which is where the config directory and workspace are.
-pub(crate) fn scan(agent: &str) -> Vec<Running> {
-    let Ok(out) = Command::new("ps")
-        .args(["-axEww", "-o", "pid=,command="])
-        .output()
-    else {
-        return Vec::new();
-    };
-    let var = format!("{}=", paths::env_var_for(agent));
-    let mut found = Vec::new();
-    for line in String::from_utf8_lossy(&out.stdout).lines() {
-        let line = line.trim_start();
-        let Some((pid, rest)) = line.split_once(char::is_whitespace) else {
-            continue;
-        };
-        let exe = rest.split(" --").next().unwrap_or("").trim_end();
-        if !exe.ends_with(&format!("/{agent}")) {
-            continue;
-        }
-        let words: Vec<&str> = rest.split_whitespace().collect();
-        let value = |prefix: &str| {
-            words
-                .iter()
-                .find_map(|w| w.strip_prefix(prefix))
-                .unwrap_or("")
-                .to_string()
-        };
-        let args: Vec<String> = words.iter().map(|w| (*w).to_string()).collect();
-        let Some(session) = paths::session_id(&args) else {
-            continue;
-        };
-        if value("CONDUCTOR_ACCOUNTS_ROUTING=") != agent {
-            continue;
-        }
-        found.push(Running {
-            pid: pid.to_string(),
-            session,
-            config: value(&var),
-            workspace: value("CONDUCTOR_WORKSPACE_PATH="),
-        });
-    }
-    found
-}
-
 /// Agent processes for this chat, with their config directory.
-fn agents(agent: &str, session: &str) -> Vec<(String, String)> {
+fn agents(agent: &str, session: &str) -> Vec<crate::process_scan::Running> {
     let ids = ids(session);
     scan(agent)
         .into_iter()
         .filter(|r| ids.contains(&r.session))
-        .map(|r| (r.pid, r.config))
         .collect()
+}
+
+/// Rejoin an explicit workspace route after an individual pin is removed.
+pub fn follow_workspace(agent: &str, session: &str) {
+    let runs = agents(agent, session);
+    let Some(first) = runs.first() else {
+        return;
+    };
+    if runs.iter().any(|run| !same(&run.workspace, &first.workspace)) {
+        return;
+    }
+    let Some(route) = crate::routes::resolve(agent, std::path::Path::new(&first.workspace)) else {
+        return;
+    };
+    if route.exact {
+        let outcome = move_now_or_later(agent, &route.profile, session);
+        if matches!(outcome, Outcome::UnknownState | Outcome::Failed) {
+            eprintln!("Could not confirm the restart; check the chat and use hats restart if needed.");
+        }
+    }
 }
 
 /// Moves every chat running in a workspace to `profile`, except chats set to
@@ -240,10 +216,9 @@ pub fn move_workspace(agent: &str, profile: &str, dir: &std::path::Path) -> usiz
             Some(other) if other != profile => continue,
             _ => {}
         }
-        if idle(&run.session) && stop(&[run.pid]) {
-            forget(agent, &run.session);
-            moving += 1;
-        } else if wait_detached(agent, profile, &run.session) {
+        if (idle(agent, &run.session, &run.workspace) && stop(&[run.pid]))
+            || wait_detached(agent, profile, &run.session, &run.workspace)
+        {
             moving += 1;
         }
     }
@@ -258,24 +233,13 @@ pub(crate) fn same(a: &str, b: &str) -> bool {
                 == paths::normalize(std::path::Path::new(b)))
 }
 
-fn running(agent: &str, session: &str) -> bool {
-    !agents(agent, session).is_empty()
-}
-
-/// The chat's agents running on any account other than `want`.
-fn agents_off(agent: &str, session: &str, want: &str) -> Vec<String> {
+/// Processes for this chat and workspace that have not taken the target config.
+fn agents_off(agent: &str, session: &str, workspace: &str, want: &str) -> Vec<String> {
     agents(agent, session)
         .into_iter()
-        .filter(|(_, dir)| !same(dir, want))
-        .map(|(pid, _)| pid)
+        .filter(|run| same(&run.workspace, workspace) && !same(&run.config, want))
+        .map(|run| run.pid)
         .collect()
-}
-
-/// Forgets which account the stopped agent had, under every id the chat has.
-fn forget(agent: &str, session: &str) {
-    for id in ids(session) {
-        crate::session::forget_started(agent, &id);
-    }
 }
 
 pub(crate) fn stop(pids: &[String]) -> bool {

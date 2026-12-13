@@ -190,6 +190,8 @@ New sessions record the account they started on separately from an explicit pin.
 `hats pin` continues to override the workspace. Existing v0.7.1 pin files do not
 record their origin, so they are preserved conservatively. To make an existing
 chat follow the workspace, run `hats unpin <agent> <session>` and resume it.
+If an explicit workspace route exists, unpinning also requests a safe restart.
+`hats sessions clear` removes pins without discarding last-spawn records.
 
 Old route rows are accepted. A legacy profile found only under Codex is treated
 as Codex; an ambiguous legacy profile name keeps the Claude default. Set the
@@ -197,10 +199,13 @@ Codex route explicitly with `hats use <profile> codex [path]` if required.
 
 `hats json`, `hats which`, and `hats doctor` preview routing without claiming a
 new-workspace selection. The exact workspace route outranks the composer choice.
-The `started` field is the last recorded spawn, not a provider identity check.
+The `started` field is the last recorded managed spawn, not a provider identity
+or process-liveness check. Inherited managed repository bindings are recorded too.
+An unmanaged launch clears the record instead of displaying the previous profile.
 
 If an idle chat does not restart automatically, run `hats restart claude <session>`
-from its workspace. It requires Conductor to confirm idle state. Only if the chat
+from its workspace. It requires a live, unambiguous idle record for the same
+provider and workspace. A stale database snapshot cannot authorize termination. Only if the chat
 is definitely idle but its database state is unavailable, use `--force` to
 request termination of that one matching routed process. This can interrupt a
 reply if used while the chat is working. Send the next message to resume it.
@@ -210,7 +215,10 @@ API credentials require separate configuration. A profile-local `settings.json`
 (not the default shared symlink) can contain Claude Code's supported API settings
 or `apiKeyHelper`. Hats can report that such credentials are configured without
 printing them. It cannot prove that a key is accepted or that global environment
-or project settings do not override authentication. Do not put secrets in shared
+or project settings do not override authentication. `hats doctor` warns about
+shared API settings and authentication variables in its own environment without
+printing their values. It cannot inspect the future agent's complete environment.
+Do not put secrets in shared
 settings, repository files, bug reports, or command output. OAuth logout and
 API credential removal remain separate operations. This change does not migrate
 or modify any existing profile settings or credentials.

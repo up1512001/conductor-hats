@@ -65,6 +65,9 @@ pub fn would_take(agent: &str, dir: &Path) -> Option<String> {
     let body = std::fs::read_to_string(path(agent)).ok()?;
     let mut lines = body.lines();
     let name = id::profile_or_none(lines.next()?)?.to_string();
+    if !paths::profile_dir(agent, &name).is_dir() {
+        return None;
+    }
     let here = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
     if lines.any(|before| Path::new(before) == here) {
         return None;
@@ -93,7 +96,10 @@ pub fn for_display(agent: &str, dir: &Path) -> Option<String> {
         return None;
     }
     let first = paths::first_line(&path(agent))?;
-    id::profile_or_none(&first).map(str::to_string)
+    let name = id::profile_or_none(&first)?;
+    paths::profile_dir(agent, name)
+        .is_dir()
+        .then(|| name.to_string())
 }
 
 pub fn take(agent: &str, dir: &Path) -> Option<String> {

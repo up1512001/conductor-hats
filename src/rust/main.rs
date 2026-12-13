@@ -32,6 +32,7 @@ mod patch;
 mod paths;
 mod pending;
 mod places;
+mod process_scan;
 mod profile;
 mod remote;
 mod remote_cli;

@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use crate::{paths, respawn};
+use crate::{profile, respawn};
 
 pub fn run(agent: &str, session: &str, dir: &Path, force: bool) -> Result<(), String> {
     let ids = respawn::ids(session);
@@ -12,8 +12,7 @@ pub fn run(agent: &str, session: &str, dir: &Path, force: bool) -> Result<(), St
         if !ids.contains(&run.session) || !respawn::same(&run.workspace, &here) {
             continue;
         }
-        let root = paths::accounts_root().join(agent);
-        if !std::path::Path::new(&run.config).starts_with(&root) {
+        if profile::configured_name(agent, Path::new(&run.config)).is_none() {
             continue;
         }
         pids.push(run.pid);
@@ -21,7 +20,7 @@ pub fn run(agent: &str, session: &str, dir: &Path, force: bool) -> Result<(), St
     if pids.is_empty() {
         return Err("No matching routed process in this workspace; reopen the chat or verify the session ID.".into());
     }
-    if !force && !respawn::idle(session) {
+    if !force && !respawn::idle(agent, session, &here) {
         return Err("Conductor does not confirm that the chat is idle. Wait for the reply, or use --force only after confirming it is safe.".into());
     }
     if !respawn::stop(&pids) {

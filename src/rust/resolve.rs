@@ -46,13 +46,11 @@ fn choose(
     }
 
     if let Some(session) = session.and_then(id::session) {
-        if let Some(pinned) = paths::first_line(&session::pin_path(agent, session)) {
-            if let Some(valid) = id::profile_or_none(&pinned) {
-                if crate::debug::on() {
-                    crate::debug::line(&format!("router: pin {session} -> {valid}"));
-                }
-                return Some(valid.to_string());
+        if let Some(pinned) = session::pinned(agent, session) {
+            if crate::debug::on() {
+                crate::debug::line(&format!("router: pin {session} -> {pinned}"));
             }
+            return Some(pinned);
         }
     }
 
