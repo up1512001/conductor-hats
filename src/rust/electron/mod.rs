@@ -63,9 +63,33 @@ fn save(app: &Path, archive: &Archive) -> Result<(), String> {
     devapp::plist_set(&plist_path(app), HASH_KEY, &hash)
 }
 
-fn backup_path(app: &Path) -> Result<PathBuf, String> {
-    let full = app.canonicalize().map_err(|e| e.to_string())?;
-    let hash = archive::sha256(full.as_os_str().as_encoded_bytes())?;
+fn backup_key(app: &Path) -> Result<String, String> {
+    let full = if app.exists() {
+        app.canonicalize().map_err(|e| e.to_string())?
+    } else {
+        let parent = app.parent().ok_or("copy must have a parent directory")?;
+        let name = app.file_name().ok_or("copy must have a name")?;
+        parent.canonicalize().map_err(|e| e.to_string())?.join(name)
+    };
+    archive::sha256(full.as_os_str().as_encoded_bytes())
+}
+
+/// New copy identities include the vendor archive hash. A failed rebuild must
+/// not replace the pristine backup needed by the previous working copy.
+fn backup_path(app: &Path, archive: &Archive) -> Result<PathBuf, String> {
+    let hash = backup_key(app)?;
+    let version = archive::sha256(archive.text(MAIN)?.as_bytes())?;
+    Ok(patch::dirs_accounts_root()
+        .join("ui-patch-backups")
+        .join(format!("{hash}-{version}.asar.orig")))
+}
+
+fn existing_backup(app: &Path, archive: &Archive) -> Result<PathBuf, String> {
+    let path = backup_path(app, archive)?;
+    if path.is_file() {
+        return Ok(path);
+    }
+    let hash = backup_key(app)?;
     Ok(patch::dirs_accounts_root()
         .join("ui-patch-backups")
         .join(format!("{hash}.asar.orig")))
@@ -113,10 +137,9 @@ fn copy_only(app: &Path) -> Result<(), String> {
 }
 
 fn pristine_for_patch(app: &Path) -> Result<Archive, String> {
-    let backup = backup_path(app)?;
     let current = open_checked(app)?;
     let original = if is_patched(&current.text(HTML)?) {
-        let pristine = Archive::open(&backup)?;
+        let pristine = Archive::open(&existing_backup(app, &current)?)?;
         if pristine.text("package.json")? != current.text("package.json")?
             || pristine.text(MAIN)? != current.text(MAIN)?
         {
@@ -131,7 +154,7 @@ fn pristine_for_patch(app: &Path) -> Result<Archive, String> {
         pristine
     } else {
         crate::lock::write_atomic_bytes(
-            &backup,
+            &backup_path(app, &current)?,
             &std::fs::read(archive_path(app)).map_err(|e| e.to_string())?,
         )?;
         current
@@ -161,8 +184,8 @@ pub fn patch(app: &Path) -> Result<(), String> {
 pub fn revert(app: &Path) -> Result<(), String> {
     copy_only(app)?;
     bundle::ensure_stopped(app)?;
-    let pristine = Archive::open(&backup_path(app)?)?;
     let current = open_checked(app)?;
+    let pristine = Archive::open(&existing_backup(app, &current)?)?;
     pristine.verify(HTML)?;
     pristine.verify(MAIN)?;
     pristine.verify(PRELOAD)?;

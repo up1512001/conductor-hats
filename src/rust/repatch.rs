@@ -64,24 +64,32 @@ pub fn run(opts: &Options) -> Result<(), String> {
     println!("==> Quitting {}", opts.app.display());
     quit(&opts.app);
 
+    let electron_rebuild = opts.rebuild && crate::electron::is_app(&opts.src);
     if opts.rebuild {
-        if !crate::electron::is_app(&opts.src) {
+        if !electron_rebuild {
             println!("==> Dropping the stale UI backup");
             let backup = patch::backup_path(&opts.app);
             let _ = std::fs::remove_file(&backup);
         }
 
         println!("==> Rebuilding the copy from the current Conductor");
-        devapp::build(&devapp::Options {
+        let copy = devapp::Options {
             src: opts.src.clone(),
             dst: opts.app.clone(),
             id: opts.id.clone(),
             force: true,
-        })?;
+        };
+        if electron_rebuild {
+            crate::electron::rebuild(&copy)?;
+        } else {
+            devapp::build(&copy)?;
+        }
     }
 
-    println!("==> Injecting the account panel");
-    crate::cmd_patch_app(&opts.app, false)?;
+    if !electron_rebuild {
+        println!("==> Injecting the account panel");
+        crate::cmd_patch_app(&opts.app, false)?;
+    }
 
     if opts.launch {
         println!("==> Relaunching with a scrubbed environment");

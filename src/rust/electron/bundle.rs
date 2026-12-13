@@ -97,6 +97,15 @@ pub fn transaction(
 }
 
 pub fn build(opts: &devapp::Options) -> Result<(), String> {
+    build_inner(opts, false)
+}
+
+/// Prepare and verify the replacement, including its panel, before swapping.
+pub fn rebuild(opts: &devapp::Options) -> Result<(), String> {
+    build_inner(opts, true)
+}
+
+fn build_inner(opts: &devapp::Options, with_panel: bool) -> Result<(), String> {
     let src = opts.src.canonicalize().map_err(|e| e.to_string())?;
     if devapp::bundle_id(&src).as_deref() != Some("com.conductor.app") {
         return Err("Electron source must be the original production Conductor".into());
@@ -133,7 +142,9 @@ pub fn build(opts: &devapp::Options) -> Result<(), String> {
     ensure_stopped(&opts.dst)?;
     sign::verify(&src)?;
     let mut archive = open_checked(&src)?;
+    let source_hash = archive.original_hash()?;
     let main = identity::rewrite(&archive.text(MAIN)?)?;
+    let main = format!("{main}\nconst __hatsSourceAsarHash = {source_hash:?};\n");
     archive.replace(MAIN, main.as_bytes())?;
     let stage = Stage::new(&opts.dst)?;
     let staged = stage.0.join("Conductor Dev.app");
@@ -161,9 +172,21 @@ pub fn build(opts: &devapp::Options) -> Result<(), String> {
             )?;
         }
     }
+    let backup = if with_panel {
+        let path = super::backup_path(&opts.dst, &archive)?;
+        let (bytes, _) = archive.encode()?;
+        super::install_panel(&mut archive)?;
+        Some((path, bytes))
+    } else {
+        None
+    };
     save(&staged, &archive)?;
     sign::resign_electron_bundle(&staged)?;
     open_checked(&staged)?.verify(MAIN)?;
+    if let Some((path, bytes)) = backup {
+        super::verify(&staged)?;
+        crate::lock::write_atomic_bytes(&path, &bytes)?;
+    }
     swap(&stage, &staged, &opts.dst)?;
     devapp::register(&opts.dst);
     println!("Electron development copy: {}", opts.dst.display());
