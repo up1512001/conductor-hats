@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use crate::{devapp, patch};
 use archive::Archive;
 
-pub use bundle::build;
+pub use bundle::{build, rebuild};
 pub(crate) use scripts::patch_scripts;
 
 /// The native Electron server supplies the same identity to its child agents.

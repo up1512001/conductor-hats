@@ -153,7 +153,8 @@ fn checkouts_inherit_the_exact_owning_workspace_route() {
     s.profile("claude", "personal");
     s.profile("codex", "work");
     s.hats_env(&["use", "work", "claude", &root], &env).ok();
-    s.hats_env(&["use", "personal", "claude", &other], &env).ok();
+    s.hats_env(&["use", "personal", "claude", &other], &env)
+        .ok();
     s.hats_env(&["use", "work", "codex", &root], &env).ok();
     assert_eq!(
         s.route_env("claude", "checkout", &[], &env),

@@ -132,12 +132,14 @@ pub fn prepare(db: &Path, sql: &str, mode: &str) -> Option<String> {
                  join hats_workspace_links l on l.source_id=c.workspace_id \
                  join hats_workspaces w on w.hats_id=l.workspace_id \
                  where w.state != 'archived' and w.workspace_path is not null \
-                 and c.path is not null)".into(),
+                 and c.path is not null)"
+                    .into(),
             );
         } else {
             views.push(
                 "hats_checkouts as (select null as hats_id, null as workspace_path, \
-                 null as path where 0)".into(),
+                 null as path where 0)"
+                    .into(),
             );
         }
     }
