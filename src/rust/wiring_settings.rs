@@ -17,7 +17,8 @@ fn state() -> PathBuf {
 
 fn load(path: &Path) -> Result<Saved, String> {
     let saved = match std::fs::read_to_string(state()) {
-        Ok(body) => serde_json::from_str::<Saved>(&body).map_err(|e| format!("saved routing settings: {e}"))?,
+        Ok(body) => serde_json::from_str::<Saved>(&body)
+            .map_err(|e| format!("saved routing settings: {e}"))?,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Saved {
             settings: path.to_path_buf(),
             previous: [None, None],

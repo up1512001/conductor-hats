@@ -69,7 +69,10 @@ pub fn install() -> Result<(), String> {
             .map_err(|e| format!("{}: {e}", command.display()))?;
         println!("  {}  (adds /account inside Conductor)", command.display());
     } else if !std::fs::read_to_string(&command).is_ok_and(|body| body == ACCOUNT_COMMAND) {
-        println!("  Preserved existing /account command: {}", command.display());
+        println!(
+            "  Preserved existing /account command: {}",
+            command.display()
+        );
     }
     println!();
     println!("Re-run install after pulling changes; doctor warns when the copy is stale.");

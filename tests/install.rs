@@ -247,10 +247,12 @@ fn routing_toggle_restores_existing_overrides_and_preserves_later_edits() {
     let current = std::fs::read_to_string(s.settings()).unwrap();
     let changed = current
         .lines()
-        .map(|line| if line.starts_with("codex_executable_path =") {
-            "codex_executable_path = \"/another/codex\""
-        } else {
-            line
+        .map(|line| {
+            if line.starts_with("codex_executable_path =") {
+                "codex_executable_path = \"/another/codex\""
+            } else {
+                line
+            }
         })
         .collect::<Vec<_>>()
         .join("\n");
