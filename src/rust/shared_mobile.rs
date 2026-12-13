@@ -48,15 +48,11 @@ pub(crate) fn owner(db: &Path) -> Option<Owner> {
             continue;
         };
         let executable = PathBuf::from(command);
-        if executable.file_name().and_then(|name| name.to_str())
-            != Some("conductor-native-server")
+        if executable.file_name().and_then(|name| name.to_str()) != Some("conductor-native-server")
         {
             continue;
         }
-        let app = executable
-            .parent()?
-            .parent()?
-            .parent()?;
+        let app = executable.parent()?.parent()?.parent()?;
         if crate::devapp::bundle_id(app).as_deref() != Some("com.conductor.app.hats") {
             return None;
         }

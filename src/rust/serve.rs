@@ -249,7 +249,9 @@ pub fn run(host: &str, port: u16, origin: Option<&str>) -> Result<(), String> {
         }
         match listener.accept() {
             Ok((stream, _)) => {
-                stream.set_nonblocking(false).map_err(|error| error.to_string())?;
+                stream
+                    .set_nonblocking(false)
+                    .map_err(|error| error.to_string())?;
                 let scope = scope.clone();
                 std::thread::spawn(move || handle(stream, &scope));
             }

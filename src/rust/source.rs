@@ -73,8 +73,7 @@ pub fn active() -> Option<Source> {
 
 pub fn from_key(key: &str) -> Option<Source> {
     if let Some(raw) = key.strip_prefix("shared:") {
-        let (database, owner): (PathBuf, shared_mobile::Owner) =
-            serde_json::from_str(raw).ok()?;
+        let (database, owner): (PathBuf, shared_mobile::Owner) = serde_json::from_str(raw).ok()?;
         if !places::databases().contains(&database)
             || shared_mobile::owner(&database).as_ref() != Some(&owner)
         {
@@ -111,9 +110,9 @@ impl Source {
     }
 
     pub fn live(&self) -> bool {
-        self.owner.as_ref().is_none_or(|owner| {
-            shared_mobile::owner(&self.database).as_ref() == Some(owner)
-        })
+        self.owner
+            .as_ref()
+            .is_none_or(|owner| shared_mobile::owner(&self.database).as_ref() == Some(owner))
     }
 
     pub fn database(&self) -> &Path {
