@@ -53,6 +53,7 @@ mod serve;
 mod session;
 mod settings;
 mod sign;
+mod shared_mobile;
 mod signin;
 mod source;
 mod store;

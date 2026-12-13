@@ -32,6 +32,17 @@ pub fn session_dir() -> PathBuf {
     accounts_root().join(name)
 }
 
+/// An isolated Electron database must never consume another copy's queued
+/// message or control, even when both databases contain the same chat ID.
+pub fn mobile_queue_root(name: &str) -> PathBuf {
+    let root = accounts_root();
+    if crate::electron::isolated_scope() {
+        root.join(format!("{name}-electron"))
+    } else {
+        root.join(name)
+    }
+}
+
 pub fn profile_dir(agent: &str, profile: &str) -> PathBuf {
     accounts_root().join(agent).join(profile)
 }

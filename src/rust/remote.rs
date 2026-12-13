@@ -39,7 +39,7 @@ struct Public<'a> {
 }
 
 fn root() -> PathBuf {
-    paths::accounts_root().join("remote")
+    paths::mobile_queue_root("remote")
 }
 
 fn session_dir(session: &str) -> Result<PathBuf, String> {

@@ -26,7 +26,7 @@ pub struct Item {
 }
 
 fn root() -> PathBuf {
-    paths::accounts_root().join("remote-create")
+    paths::mobile_queue_root("remote-create")
 }
 
 fn now() -> u64 {

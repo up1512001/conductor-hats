@@ -6,7 +6,7 @@ use std::time::UNIX_EPOCH;
 use crate::{id, paths};
 
 fn root() -> PathBuf {
-    paths::accounts_root().join("remote")
+    paths::mobile_queue_root("remote")
 }
 
 fn files(dir: &Path) -> Vec<PathBuf> {

@@ -39,7 +39,7 @@ pub struct Control {
 }
 
 fn root() -> PathBuf {
-    paths::accounts_root().join("remote-controls")
+    paths::mobile_queue_root("remote-controls")
 }
 
 fn now() -> u64 {
