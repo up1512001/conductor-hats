@@ -25,6 +25,10 @@ on:
   workflow_dispatch:
   workflow_call:
 
+concurrency:
+  group: ${{ github.workflow == 'Electron compatibility' && (github.event_name == 'push' || github.event_name == 'pull_request') && format('electron-compatibility-{0}-{1}', github.event_name, github.ref) || format('electron-compatibility-run-{0}', github.run_id) }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
