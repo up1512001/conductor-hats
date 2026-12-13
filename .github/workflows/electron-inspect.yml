@@ -201,4 +201,4 @@ jobs:
       - name: Probe existing native data with both launch orders
         if: success() || steps.fmt.outcome == 'failure'
         run: |
-          HATS_LOCK_REFERENCE="$REFERENCE_APP" cargo test --bin hats electron::lock_probe::shared_native_data_round_trip -- --ignored --exact --nocapture
+          HATS_LOCK_REFERENCE="$REFERENCE_APP" cargo test --bin hats electron::shared_probe::shared_native_data_round_trip -- --ignored --exact --nocapture
