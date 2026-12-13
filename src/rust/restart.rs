@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use crate::{respawn, paths};
+use crate::{paths, respawn};
 
 pub fn run(agent: &str, session: &str, dir: &Path, force: bool) -> Result<(), String> {
     let ids = respawn::ids(session);
@@ -25,7 +25,9 @@ pub fn run(agent: &str, session: &str, dir: &Path, force: bool) -> Result<(), St
         return Err("Conductor does not confirm that the chat is idle. Wait for the reply, or use --force only after confirming it is safe.".into());
     }
     if !respawn::stop(&pids) {
-        return Err("Could not signal every matching agent; no restart success was recorded.".into());
+        return Err(
+            "Could not signal every matching agent; no restart success was recorded.".into(),
+        );
     }
     println!("Requested restart for this chat only. Send a message to resume it; verify the started account afterwards.");
     Ok(())

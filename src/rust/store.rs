@@ -68,7 +68,8 @@ pub fn claim_route(agent: &str, key: &str, profile_name: &str) -> Result<String,
     ensure_root()?;
     let file = paths::routes_file();
     let _guard = lock::Lock::acquire(&file)?;
-    let mut body = std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+    let mut body =
+        std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
     if let Some(m) = routes::resolve_text(agent, Path::new(key), &body) {
         if m.exact {
             return Ok(m.profile);

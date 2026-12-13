@@ -37,9 +37,13 @@ fn preview_does_not_claim_a_workspace_for_the_composer() {
 fn split_session_id_flag_records_the_selected_account() {
     let s = Sandbox::new();
     s.profile("claude", "work");
-    s.hats(&["use", "work", "claude", &s.workspace("ws-a")]).ok();
+    s.hats(&["use", "work", "claude", &s.workspace("ws-a")])
+        .ok();
     s.route("claude", "ws-a", &["--session-id", "abc123"]);
-    assert_eq!(s.read("accounts/sessions/claude/started/abc123").trim(), "work");
+    assert_eq!(
+        s.read("accounts/sessions/claude/started/abc123").trim(),
+        "work"
+    );
     assert!(!s.exists("accounts/sessions/claude/abc123"));
 }
 
@@ -47,7 +51,8 @@ fn split_session_id_flag_records_the_selected_account() {
 fn missing_profile_does_not_record_a_false_started_account() {
     let s = Sandbox::new();
     s.profile("claude", "work");
-    s.hats(&["use", "work", "claude", &s.workspace("ws-a")]).ok();
+    s.hats(&["use", "work", "claude", &s.workspace("ws-a")])
+        .ok();
     std::fs::remove_dir_all(s.accounts().join("claude/work")).unwrap();
     s.route("claude", "ws-a", &["--session-id=abc123"]);
     assert!(!s.exists("accounts/sessions/claude/started/abc123"));
@@ -57,7 +62,11 @@ fn missing_profile_does_not_record_a_false_started_account() {
 fn local_api_settings_are_reported_without_exposing_credentials() {
     let s = Sandbox::new();
     s.bare("claude", "api");
-    std::fs::write(s.accounts().join("claude/api/settings.json"), r#"{"env":{"ANTHROPIC_API_KEY":"fixture-secret"}}"#).unwrap();
+    std::fs::write(
+        s.accounts().join("claude/api/settings.json"),
+        r#"{"env":{"ANTHROPIC_API_KEY":"fixture-secret"}}"#,
+    )
+    .unwrap();
     let out = s.hats(&["list"]).out();
     assert!(out.contains("API credentials configured"));
     assert!(!out.contains("fixture-secret"));

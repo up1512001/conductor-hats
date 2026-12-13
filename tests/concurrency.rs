@@ -127,7 +127,10 @@ fn concurrent_started_records_do_not_create_implicit_pins() {
         .flatten()
         .filter(|e| e.path().is_file())
         .collect();
-    assert!(pins.is_empty(), "router-created records are not explicit pins");
+    assert!(
+        pins.is_empty(),
+        "router-created records are not explicit pins"
+    );
 
     let started: Vec<_> = std::fs::read_dir(dir.join("started"))
         .expect("what each chat started on")

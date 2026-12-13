@@ -31,7 +31,13 @@ pub fn preview(agent: &str, dir: &Path, session: Option<&str>, env_bound: bool) 
     choose(agent, dir, session, env_bound, false)
 }
 
-fn choose(agent: &str, dir: &Path, session: Option<&str>, env_bound: bool, persist: bool) -> Option<String> {
+fn choose(
+    agent: &str,
+    dir: &Path,
+    session: Option<&str>,
+    env_bound: bool,
+    persist: bool,
+) -> Option<String> {
     if let Some(forced) = std::env::var_os("CONDUCTOR_ACCOUNT") {
         let forced = forced.to_string_lossy().to_string();
         if !forced.is_empty() {

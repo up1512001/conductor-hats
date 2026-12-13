@@ -253,9 +253,11 @@ pub fn move_workspace(agent: &str, profile: &str, dir: &std::path::Path) -> usiz
 }
 
 pub(crate) fn same(a: &str, b: &str) -> bool {
-    !a.is_empty() && !b.is_empty()
+    !a.is_empty()
+        && !b.is_empty()
         && (a.trim_end_matches('/') == b.trim_end_matches('/')
-            || paths::normalize(std::path::Path::new(a)) == paths::normalize(std::path::Path::new(b)))
+            || paths::normalize(std::path::Path::new(a))
+                == paths::normalize(std::path::Path::new(b)))
 }
 
 fn running(agent: &str, session: &str) -> bool {
@@ -282,7 +284,11 @@ pub(crate) fn stop(pids: &[String]) -> bool {
     let mut ok = true;
     for pid in pids {
         if !pid.parse::<u32>().is_ok_and(|p| p > 1)
-            || !Command::new("kill").arg("-TERM").arg(pid).status().is_ok_and(|s| s.success())
+            || !Command::new("kill")
+                .arg("-TERM")
+                .arg(pid)
+                .status()
+                .is_ok_and(|s| s.success())
         {
             ok = false;
         }

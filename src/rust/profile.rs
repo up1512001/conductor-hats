@@ -162,7 +162,9 @@ pub fn local_api_configured(agent: &str, name: &str) -> bool {
     };
     let nonempty = |v: &serde_json::Value| v.as_str().is_some_and(|s| !s.trim().is_empty());
     nonempty(&value["apiKeyHelper"])
-        || ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"].iter().any(|key| nonempty(&value["env"][*key]))
+        || ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"]
+            .iter()
+            .any(|key| nonempty(&value["env"][*key]))
 }
 
 pub fn auth_configured(agent: &str, name: &str) -> bool {

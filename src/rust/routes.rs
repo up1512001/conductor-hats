@@ -99,8 +99,10 @@ pub fn parse(line: &str) -> Option<(&str, &str, &str)> {
 }
 
 pub fn same_key(a: &str, b: &str) -> bool {
-    a == b || (a != "default" && b != "default"
-        && paths::normalize(Path::new(a)) == paths::normalize(Path::new(b)))
+    a == b
+        || (a != "default"
+            && b != "default"
+            && paths::normalize(Path::new(a)) == paths::normalize(Path::new(b)))
 }
 
 /// A path as written, and as the filesystem resolves it.

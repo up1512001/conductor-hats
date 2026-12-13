@@ -182,7 +182,10 @@ pub fn doctor(dir: &Path) -> Result<(), String> {
 
     if store::router_installed() {
         let bound = settings::repo_binding("claude", &store::repo_root(dir));
-        match (resolve::preview("claude", dir, None, bound.is_some()), bound) {
+        match (
+            resolve::preview("claude", dir, None, bound.is_some()),
+            bound,
+        ) {
             (Some(name), _) => println!("dry run:  {} -> {name}", dir.display()),
             (None, Some(binding)) => println!(
                 "dry run:  {} -> {binding} (repository binding)",
