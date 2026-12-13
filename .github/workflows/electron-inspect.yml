@@ -2,12 +2,15 @@ name: Electron compatibility
 
 on:
   push:
-    branches: [ feat/electron-compatibility ]
+    branches: [ main, feat/electron-compatibility ]
   pull_request:
     paths:
       - 'src/rust/**'
       - 'src/panel/**'
       - 'tools/**'
+      - 'tests/**'
+      - 'install.sh'
+      - '.github/workflows/release.yml'
       - '.github/workflows/electron-inspect.yml'
       - 'Cargo.*'
       - 'package.json'
@@ -36,7 +39,7 @@ jobs:
       - name: Lint shell scripts
         run: |
           shellcheck -x --source-path=SCRIPTDIR install.sh
-          shellcheck tools/electron-native-check.sh
+          shellcheck tools/electron-native-check.sh tools/package-release.sh
       - name: Build and check the panel
         run: |
           pnpm install --frozen-lockfile
@@ -56,6 +59,33 @@ jobs:
       - name: Release build
         if: success() || steps.fmt.outcome == 'failure'
         run: cargo build --release
+      - name: Test ARM64 release installation and removal
+        if: success() || steps.fmt.outcome == 'failure'
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          TARGET=aarch64-apple-darwin
+          OUT="$RUNNER_TEMP/hats-release"
+          bash tools/package-release.sh "$TARGET" target/release/hats "$OUT"
+          (cd "$OUT" && shasum -a 256 -c "hats-$TARGET.tar.gz.sha256")
+          tar xzf "$OUT/hats-$TARGET.tar.gz" -C "$OUT"
+          PACKAGE="$OUT/hats-$TARGET"
+          test -f "$PACKAGE/docs/electron.md"
+          export CONDUCTOR_ACCOUNTS_ROOT="$OUT/accounts"
+          export CONDUCTOR_HATS_BINDIR="$OUT/bin"
+          export CONDUCTOR_ACCT_SETTINGS_FILE="$OUT/settings.toml"
+          export CONDUCTOR_ACCT_COMMANDS_DIR="$OUT/commands"
+          printf '%s\n' 'unrelated = "keep"' > "$CONDUCTOR_ACCT_SETTINGS_FILE"
+          (cd "$PACKAGE" && ./install.sh)
+          "$OUT/bin/hats" version
+          test -f "$OUT/commands/account.md"
+          mkdir -p "$OUT/accounts/claude/existing"
+          (cd "$PACKAGE" && ./install.sh)
+          test -d "$OUT/accounts/claude/existing"
+          "$OUT/bin/hats" uninstall
+          test -d "$OUT/accounts/claude/existing"
+          grep -Fx 'unrelated = "keep"' "$CONDUCTOR_ACCT_SETTINGS_FILE"
+          if grep -q 'claude_code_executable_path' "$CONDUCTOR_ACCT_SETTINGS_FILE"; then exit 1; fi
       - name: Download and verify official arm64 release
         if: success() || steps.fmt.outcome == 'failure'
         env:
@@ -96,6 +126,18 @@ jobs:
           "$HATS" revert --app "$DEV"
           if "$HATS" verify --app "$DEV"; then exit 1; fi
           "$HATS" repatch --src "$REFERENCE_APP" --app "$DEV" --keep-app --no-launch
+          "$HATS" verify --app "$DEV"
+          # A failed backup must not replace the last working copy.
+          OLD_ASAR="$(shasum -a 256 "$DEV/Contents/Resources/app.asar")"
+          printf '%s\n' blocked > "$RUNNER_TEMP/blocked-backup"
+          if CONDUCTOR_ACCOUNTS_ROOT="$RUNNER_TEMP/blocked-backup" \
+            "$HATS" repatch --src "$REFERENCE_APP" --app "$DEV" --no-launch; then
+            echo "repatch unexpectedly succeeded with an unwritable backup root"
+            exit 1
+          fi
+          test "$OLD_ASAR" = "$(shasum -a 256 "$DEV/Contents/Resources/app.asar")"
+          "$HATS" verify --app "$DEV"
+          "$HATS" repatch --src "$REFERENCE_APP" --app "$DEV" --no-launch
           "$HATS" verify --app "$DEV"
           printf '%s\n' 'void 0;' > "$RUNNER_TEMP/diagnostic.js"
           "$HATS" patch --app "$DEV" --script "$RUNNER_TEMP/diagnostic.js"

@@ -20,8 +20,6 @@ jobs:
         include:
           - target: aarch64-apple-darwin
             os: macos-latest
-          - target: x86_64-apple-darwin
-            os: macos-latest
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -53,14 +51,7 @@ jobs:
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           [ -n "$VERSION" ] || VERSION="${{ inputs.tag }}"
-          STAGE="hats-${{ matrix.target }}"
-          mkdir -p "$STAGE"
-          cp target/${{ matrix.target }}/release/hats "$STAGE/"
-          cp README.md LICENSE CHANGELOG.md install.sh "$STAGE/"
-          cp -R commands "$STAGE/"
-          tar czf "$STAGE.tar.gz" "$STAGE"
-          shasum -a 256 "$STAGE.tar.gz" > "$STAGE.tar.gz.sha256"
-          ls -l "$STAGE.tar.gz"*
+          bash tools/package-release.sh "${{ matrix.target }}" "target/${{ matrix.target }}/release/hats" "$PWD"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

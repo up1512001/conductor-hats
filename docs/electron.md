@@ -29,7 +29,10 @@ Electron copies use `com.conductor.app.hats` and `conductor-dev://`. The vendor'
 internal bundle and helper names remain unchanged because Electron resolves its
 helper executables by those names before JavaScript starts. Existing
 Tauri development data is not copied or migrated automatically. Production
-Conductor, its database and credentials are not modified. Only use the copy
+Conductor's application bundle, database and credentials are not modified by
+copy creation or patching. Hats profiles, routes, slash commands and the
+global `~/.conductor/settings.toml` routing configuration are shared with the
+normal installation. Turning routing on or off changes that global setting. Only use the copy
 with accounts for which you have authorization. The copy needs its own login.
 Do not enable a remote debugger or disable its sandbox.
 
@@ -49,7 +52,11 @@ preferring the running copy's binaries to those of another installation. Some au
 backend behaviors require live testing with a real account.
 
 The Electron compatibility workflow checks the pinned official 0.105.0 ARM64
-archive, without publishing vendor application contents. The Electron panel
+archive, without publishing vendor application contents. This migration targets
+Apple Silicon only. It also tests installation and removal from the same
+packaging script used by the release workflow. Electron rebuilds verify the
+panel, archive and signature before replacing the old copy; backups are keyed
+by copy path and source version. The Electron panel
 scopes every CLI call to its own database, and its remote queue respects the
 paired copy even when a different Conductor installation is also running.
 
