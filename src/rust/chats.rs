@@ -48,7 +48,7 @@ const CHATS: &str = "select w.directory_name, w.workspace_path, s.id, \
      coalesce(s.status,''), coalesce(s.unread_count,0), \
      replace(coalesce(nullif(s.title,''),'Untitled'), '|', ' '), \
      coalesce(s.context_used_percent,0) \
-   from sessions s join workspaces w on w.id = s.workspace_id \
+   from hats_sessions s join hats_workspaces w on w.hats_id = s.hats_workspace_id \
    where w.state != 'archived' and coalesce(s.is_hidden,0) = 0 \
      and w.workspace_path is not null \
    order by s.updated_at desc";
@@ -57,7 +57,7 @@ const CHATS: &str = "select w.directory_name, w.workspace_path, s.id, \
 /// copied Conductor databases. A failed detailed query falls back to `CHATS`,
 /// which is why `created_at` is only ordered on here: a database old enough to
 /// lack it still lists its chats, just in last-activity order.
-const CHATS_DETAIL: &str = "select w.directory_name, w.workspace_path, s.id, \
+pub(crate) const CHATS_DETAIL: &str = "select w.directory_name, w.workspace_path, s.id, \
      coalesce(nullif(s.claude_session_id,''), s.id), coalesce(s.agent_type,'claude'), \
      coalesce(s.status,''), coalesce(s.unread_count,0), \
      replace(coalesce(nullif(s.title,''),'Untitled'), '|', ' '), \
@@ -67,10 +67,10 @@ const CHATS_DETAIL: &str = "select w.directory_name, w.workspace_path, s.id, \
        then coalesce(s.codex_thinking_level,'') \
        else coalesce(s.claude_effort_level,'') end, \
      coalesce(s.agent_personality,''), coalesce(s.fast_mode,0), coalesce(s.updated_at,''), \
-     w.id, coalesce(w.repository_id,''), coalesce(r.name,''), coalesce(r.root_path,''), \
+     w.hats_id, coalesce(w.hats_group_id,''), coalesce(r.name,''), coalesce(r.root_path,''), \
      replace(coalesce(nullif(w.workspace_name,''),nullif(w.branch,''),w.directory_name),'|',' ') \
-   from sessions s join workspaces w on w.id = s.workspace_id \
-   left join repos r on r.id = w.repository_id \
+   from hats_sessions s join hats_workspaces w on w.hats_id = s.hats_workspace_id \
+   left join hats_groups r on r.id = w.hats_group_id \
    where w.state != 'archived' and coalesce(s.is_hidden,0) = 0 \
      and w.workspace_path is not null \
    order by w.created_at desc, s.created_at asc";
@@ -202,12 +202,17 @@ fn fill_next(chats: &mut [Chat]) {
 }
 
 pub fn collect() -> Vec<Chat> {
-    let detailed = places::rows(CHATS_DETAIL);
-    let rows = if detailed.is_empty() {
-        places::rows(CHATS)
-    } else {
-        detailed
-    };
+    let rows: Vec<String> = places::databases()
+        .iter()
+        .flat_map(|db| {
+            let detailed = places::query(db, CHATS_DETAIL);
+            if detailed.is_empty() {
+                places::query(db, CHATS)
+            } else {
+                detailed
+            }
+        })
+        .collect();
     let mut out: Vec<Chat> = rows.iter().filter_map(|l| parse(l)).collect();
     fill_next(&mut out);
     out

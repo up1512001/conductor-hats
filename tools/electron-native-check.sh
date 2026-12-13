@@ -12,23 +12,13 @@ test -f "$DATA/settings-cache.json"
 test -f "$DB"
 # Schema metadata only, never rows or account information.
 sqlite3 -readonly -header "$DB" "SELECT name FROM sqlite_schema WHERE type='table' ORDER BY name;"
-for table in workspaces sessions repos repositories session_messages messages; do
+for table in workspaces projects project_repositories workspace_checkouts sessions repos session_messages session_transcript_messages; do
   printf '\nSchema: %s\n' "$table"
   sqlite3 -readonly -header "$DB" "PRAGMA table_info($table);"
   sqlite3 -readonly -header "$DB" "PRAGMA foreign_key_list($table);"
 done
-sqlite3 -readonly "$DB" '
-SELECT w.id, w.directory_name, w.workspace_path, w.repository_id,
-       w.workspace_name, w.branch, w.created_at, w.active_session_id, w.state,
-       s.id, s.claude_session_id, s.agent_type, s.status, s.unread_count,
-       s.title, s.context_used_percent, s.agent_personality, s.fast_mode,
-       s.updated_at, s.created_at, s.is_hidden, s.model, s.rowid,
-       s.codex_thinking_level, s.claude_effort_level, s.permission_mode
-  FROM sessions s JOIN workspaces w ON w.id = s.workspace_id LIMIT 0;
-SELECT id, name, root_path FROM repos LIMIT 0;
-SELECT id, role, content, sent_at, created_at, model, session_id, cancelled_at
-  FROM session_messages LIMIT 0;
-'
+# Exercise the real compatibility SELECTs, not a second copy of legacy SQL.
+CONDUCTOR_DB="$DB" "$HATS_BIN/hats" database-check
 echo "Electron database schema matches Hats workspace, chat and transcript queries"
 
 # Run only version commands; no login, agent session, or API usage.

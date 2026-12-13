@@ -46,12 +46,10 @@ pub(crate) fn databases() -> Vec<PathBuf> {
     if matches!((&configured, &own), (Some(a), Some(b)) if a != b) {
         return Vec::new();
     }
-    let selected = own.or(configured);
-    if let Some(path) = selected {
+    if let Some(path) = own.or(configured) {
         return path.is_file().then_some(path).into_iter().collect();
     }
-    let home = std::env::var_os("HOME").unwrap_or_default();
-    let support = PathBuf::from(home).join("Library/Application Support");
+    let support = crate::paths::home().join("Library/Application Support");
     let Ok(entries) = std::fs::read_dir(&support) else {
         return Vec::new();
     };
@@ -66,6 +64,10 @@ pub(crate) fn databases() -> Vec<PathBuf> {
 }
 
 pub(crate) fn ask(db: &Path, sql: &str, mode: &str) -> Option<Vec<String>> {
+    raw_query(db, &crate::workspace_schema::prepare(db, sql, mode)?, mode)
+}
+
+pub(crate) fn raw_query(db: &Path, sql: &str, mode: &str) -> Option<Vec<String>> {
     let uri = format!("file:{}?{mode}", db.display());
     let out = Command::new("sqlite3").arg(uri).arg(sql).output().ok()?;
     if !out.status.success() {
@@ -101,14 +103,12 @@ pub(crate) fn query(db: &Path, sql: &str) -> Vec<String> {
     }
     ask(db, sql, "immutable=1").unwrap_or_default()
 }
-
 /// Single quotes doubled, which is all SQL string quoting is. Paths arrive from
 /// the caller rather than from Conductor, so they are not ids and cannot be
 /// checked like one.
 fn quoted(text: &str) -> String {
     format!("'{}'", text.replace('\'', "''"))
 }
-
 /// Runs a query across every Conductor database and returns the rows.
 ///
 /// For callers that need more than one column: `sqlite3` separates them with a
@@ -135,7 +135,6 @@ pub fn revision() -> String {
         .collect::<Vec<_>>()
         .join(":")
 }
-
 /// Runs a query only in the one Conductor database that owns this workspace.
 ///
 /// Multiple Conductor copies can be open at once, while the hats queue is
@@ -146,7 +145,7 @@ pub fn rows_in_workspace(workspace: &str, sql: &str) -> Vec<String> {
         return Vec::new();
     }
     let probe = format!(
-        "select 1 from workspaces where id = {} limit 1",
+        "select 1 from hats_workspace_links where source_id = {} limit 1",
         quoted(workspace)
     );
     let mut owners = databases()
@@ -160,7 +159,6 @@ pub fn rows_in_workspace(workspace: &str, sql: &str) -> Vec<String> {
     }
     query(&owner, sql)
 }
-
 /// How many delivered user messages with this exact text already exist.
 ///
 /// A remote queue item records this before it is handed to Conductor. Seeing the
@@ -184,7 +182,6 @@ pub fn user_message_count(session: &str, message: &str) -> usize {
         .filter_map(|row| row.parse::<usize>().ok())
         .sum()
 }
-
 /// Every workspace Conductor currently knows, resolved.
 ///
 /// Recorded when an account is chosen for a workspace that does not exist yet,
@@ -197,7 +194,6 @@ pub fn workspace_paths() -> Vec<PathBuf> {
         .map(|path| real(Path::new(&path)))
         .collect()
 }
-
 /// Whether Conductor calls this directory a workspace.
 ///
 /// The account chosen while creating one must not be spent by anything else, and
@@ -254,8 +250,9 @@ pub fn resolve(kind: &str, id: &str) -> Result<(), String> {
         return Err(format!("not an id: {id}"));
     }
     let sql = match kind {
-        "resolve" => format!("select workspace_path from workspaces where id = '{id}'"),
+        "resolve" => format!("select workspace_path from hats_workspaces where hats_id = (select workspace_id from hats_workspace_links where source_id = '{id}')"),
         "resolve-repo" => format!("select root_path from repos where id = '{id}'"),
+        "resolve-project" => format!("select root_path from hats_groups where id = '{id}'"),
         other => return Err(format!("unknown lookup '{other}'")),
     };
     for db in databases() {

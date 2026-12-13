@@ -10,6 +10,7 @@
 import { acct, log, q } from "./cli.js";
 import { applyControl, controlCommand, type Control } from "./controls.js";
 import { fromToolbar } from "./route.js";
+import { projectWorkspacePath } from "./router.js";
 
 interface Claim {
   id: string;
@@ -22,6 +23,7 @@ interface RemoteRoute {
   session: string;
   workspace_id: string;
   repository_id: string;
+  group_kind?: "project" | "repository";
 }
 
 interface CreateClaim {
@@ -148,10 +150,16 @@ async function openQueuedChat(
     blockedUntil = Date.now() + 5000;
     return;
   }
-  const url =
-    "/repository/" + encodeURIComponent(route.repository_id) +
-    "/workspace/" + encodeURIComponent(route.workspace_id) +
-    "?activeTabType=session&sessionId=" + encodeURIComponent(route.session);
+  const path = route.group_kind === "project"
+    ? projectWorkspacePath(route.repository_id, route.workspace_id)
+    : "/repository/" + encodeURIComponent(route.repository_id) +
+      "/workspace/" + encodeURIComponent(route.workspace_id);
+  if (!path) {
+    blockedUntil = Date.now() + 5000;
+    log("unrecognized project workspace route; leaving remote item pending");
+    return;
+  }
+  const url = path + "?activeTabType=session&sessionId=" + encodeURIComponent(route.session);
   navigatingUntil = Date.now() + 3000;
   history.pushState(history.state, "", url);
   window.dispatchEvent(new PopStateEvent("popstate", { state: history.state }));

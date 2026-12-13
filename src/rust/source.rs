@@ -36,7 +36,7 @@ pub fn for_workspace(workspace: &str) -> Result<Source, String> {
     let workspace = id::session(workspace)
         .filter(|value| value.len() <= 36)
         .ok_or("open a workspace before configuring mobile access")?;
-    let sql = format!("select 1 from workspaces where id='{workspace}' limit 1");
+    let sql = format!("select 1 from hats_workspace_links where source_id='{workspace}' limit 1");
     let mut owners = places::databases()
         .into_iter()
         .filter(|database| !places::query(database, &sql).is_empty());

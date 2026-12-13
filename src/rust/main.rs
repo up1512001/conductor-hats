@@ -61,6 +61,7 @@ mod updater;
 mod urlhandler;
 mod verify;
 mod wiring;
+mod workspace_schema;
 
 use std::path::{Path, PathBuf};
 
@@ -150,10 +151,11 @@ fn main() {
             launch: args.launch,
         }),
         "workspaces" | "repos" => places::run(cmd),
+        "database-check" => workspace_schema::check(),
         "resolve-session" => {
             session::print_workspace(rest.first().map(String::as_str).unwrap_or(""))
         }
-        "resolve" | "resolve-repo" => {
+        "resolve" | "resolve-repo" | "resolve-project" => {
             places::resolve(cmd, rest.first().map(String::as_str).unwrap_or(""))
         }
         "assets" => patch::list(&args.app, args.pattern.as_deref(), args.dump),

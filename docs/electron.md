@@ -71,3 +71,16 @@ A green signed-out CI run does not verify OAuth, real agent conversations,
 authenticated composer/React integration, or a phone connected to a real
 workspace. Keep the branch separate from production until those acceptance
 checks have been performed.
+
+### Database compatibility
+
+The Electron 0.105.0 database replaces the old workspace repository foreign
+key with `project_id` and uses `local_id` as the workspace primary key, while
+retaining a separate cloud `id`. Hats resolves the exact local or cloud id
+to a unique local workspace, and reads project-to-repository associations
+without altering the database. Projects with several repositories do not
+resolve to a single repository path. The legacy Tauri schema remains
+supported. `CONDUCTOR_DB=/path/to/conductor.db hats database-check` validates
+the compatibility queries against one actual database, including an empty
+database. Electron project navigation uses a matching route template from
+the running router and leaves messages pending when it cannot resolve one.

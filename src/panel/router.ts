@@ -35,6 +35,26 @@ function pick(bag: Record<string, unknown> | undefined, keys: string[]): string 
 export const WORKSPACE_KEYS = ["localWorkspaceId", "workspaceId"];
 const SESSION_KEYS = ["sessionId", "localSessionId", "session"];
 
+/** Electron projects can contain several repositories. Resolve a navigation
+ * template from the actual running router rather than substituting a project
+ * id into the legacy repository route. If no unique match exists, keep the
+ * queued item pending instead of navigating to a guessed chat. */
+export function projectWorkspacePath(project: string, workspace: string): string | null {
+  try {
+    const router = (self as unknown as { __TSR_ROUTER__?: { routesByPath?: Record<string, unknown> } })
+      .__TSR_ROUTER__;
+    const routes = Object.keys(router?.routesByPath || {});
+    const matches = routes.filter(path =>
+      /^\/(?:project|projects)\/\$projectId\/(?:workspace|workspaces)\/\$(?:localWorkspaceId|workspaceId)\/?$/.test(path)
+    );
+    if (matches.length !== 1) return null;
+    return matches[0].replace("$projectId", encodeURIComponent(project))
+      .replace(/\$(?:localWorkspaceId|workspaceId)/, encodeURIComponent(workspace));
+  } catch {
+    return null;
+  }
+}
+
 export function fromRouter(): Routed {
   const out: Routed = { workspace: null, session: null };
   try {

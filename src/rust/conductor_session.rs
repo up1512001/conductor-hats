@@ -10,6 +10,7 @@ pub struct Route {
     pub router_session: String,
     pub workspace_id: String,
     pub repository_id: String,
+    pub group_kind: String,
     pub agent: String,
 }
 
@@ -19,7 +20,7 @@ fn safe(raw: &str) -> Option<&str> {
 
 fn parsed(row: &str) -> Option<Route> {
     let values: Vec<&str> = row.split('|').collect();
-    if values.len() != 5 || safe(values[0]).is_none() || safe(values[2]).is_none() {
+    if values.len() != 6 || safe(values[0]).is_none() || safe(values[2]).is_none() {
         return None;
     }
     Some(Route {
@@ -28,14 +29,15 @@ fn parsed(row: &str) -> Option<Route> {
         workspace_id: values[2].to_string(),
         repository_id: values[3].to_string(),
         agent: values[4].to_string(),
+        group_kind: values[5].to_string(),
     })
 }
 
-fn select(sessions: &str) -> String {
+pub(crate) fn select(sessions: &str) -> String {
     format!(
         "select s.id, coalesce(nullif(s.claude_session_id,''),s.id), \
-         w.id, coalesce(w.repository_id,''), coalesce(s.agent_type,'claude') \
-         from sessions s join workspaces w on w.id=s.workspace_id \
+         w.hats_id, coalesce(w.hats_group_id,''), coalesce(s.agent_type,'claude'), w.hats_group_kind \
+         from hats_sessions s join hats_workspaces w on w.hats_id=s.hats_workspace_id \
          where s.id in ({sessions})"
     )
 }
@@ -93,7 +95,7 @@ pub fn setting(session: &str, setting: &str) -> Option<String> {
 pub fn workspace_marker(session: &str) -> Option<u64> {
     let route = route(session)?;
     let sql = format!(
-        "select coalesce(max(rowid),0) from sessions where workspace_id='{}'",
+        "select coalesce(max(hats_rowid),0) from hats_sessions where hats_workspace_id='{}'",
         route.workspace_id
     );
     places::rows(&sql).into_iter().next()?.parse().ok()
@@ -102,7 +104,7 @@ pub fn workspace_marker(session: &str) -> Option<u64> {
 pub fn created_since(session: &str, marker: u64) -> Option<String> {
     let route = route(session)?;
     let sql = format!(
-        "select id from sessions where workspace_id='{}' and rowid>{marker} order by rowid desc limit 1",
+        "select id from hats_sessions where hats_workspace_id='{}' and hats_rowid>{marker} order by hats_rowid desc limit 1",
         route.workspace_id
     );
     places::rows(&sql)
@@ -113,8 +115,8 @@ pub fn created_since(session: &str, marker: u64) -> Option<String> {
 pub fn created_model_since(session: &str, marker: u64, model: &str) -> Option<String> {
     let route = route(session)?;
     let sql = format!(
-        "select id, coalesce(model,'') from sessions where workspace_id='{}' \
-         and rowid>{marker} order by rowid desc",
+        "select id, coalesce(model,'') from hats_sessions where hats_workspace_id='{}' \
+         and hats_rowid>{marker} order by hats_rowid desc",
         route.workspace_id
     );
     places::rows(&sql).into_iter().find_map(|row| {
