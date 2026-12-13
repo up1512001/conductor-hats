@@ -42,8 +42,10 @@ chats in one workspace can be on two accounts, answering at the same time.
 macOS, a supported Conductor release, and Claude Code or Codex already working
 inside it. The native Hats binary uses standard macOS tools; Node and Rust are
 needed only to build from source. The Electron integration workflow targets
-Conductor 0.105.0 on Apple silicon. Later releases must pass the archive and
-identity checks; Intel Electron startup is not yet verified.
+Conductor 0.105.0 on Apple Silicon. The 0.7.2 beta distributes ARM64 binaries
+only; earlier stable releases are unchanged. Later Conductor releases must
+pass the archive and identity checks. The beta supports an isolated copy;
+see [the Electron notes](docs/electron.md) for remaining acceptance checks.
 
 ## Getting started
 
@@ -63,7 +65,8 @@ Prefer to look before you run it? Download the tarball for your Mac from the
 use the copy inside:
 
 ```sh
-tar xzf hats-aarch64-apple-darwin.tar.gz     # or x86_64 on an Intel Mac
+shasum -a 256 -c hats-aarch64-apple-darwin.tar.gz.sha256
+tar xzf hats-aarch64-apple-darwin.tar.gz
 cd hats-aarch64-apple-darwin
 ./install.sh
 ```
@@ -77,7 +80,16 @@ hats dev-app
 ```
 
 This produces `/Applications/Conductor Dev.app` with its own bundle identifier,
-database and keychain items. Both apps run at the same time.
+database and login. Both apps can run at the same time in isolated mode.
+Existing Conductor workspaces are not imported automatically. The beta's
+`workspace-snapshot` command exports a local metadata inventory, not a live
+database or a workspace restore. Shared Hats profiles and global routing
+settings are preserved.
+
+For beta testing, select the explicitly marked prerelease on GitHub instead of
+`releases/latest`. Download both the ARM64 archive and its checksum. The
+prerelease installer updates the Hats binary and global routing configuration;
+quit both apps and back up existing Hats configuration before installing.
 
 **3. Inject the panel:**
 

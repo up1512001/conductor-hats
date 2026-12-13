@@ -8,6 +8,12 @@ Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## 0.7.2-beta.1
+
+**Apple Silicon beta.** Validated against Conductor 0.105.0. The isolated
+copy has its own Conductor login and database. Live shared-data mode is not
+yet supported; authenticated desktop and phone acceptance are still required.
+
 - Add an Electron-specific archive patcher and native desktop bridge support,
   retaining the Tauri path for older Conductor releases.
 - Build isolated Electron development copies with recalculated ASAR integrity
@@ -21,6 +27,8 @@ Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Stage and verify replacement bundles before replacing an existing copy.
 - Validate Apple Silicon release installation, upgrades, rollback, and the
   updater policy; refuse unverified Electron Keychain resets.
+- Publish prereleases only after full compatibility CI, using the same archive
+  verified by the installer tests. Keep the latest stable release unchanged.
 
 - Add an offline local workspace metadata inventory, excluding credential
   tables and refusing to replace an existing snapshot. Live shared access

@@ -150,7 +150,7 @@ dependencies = [
 
 [[package]]
 name = "hats"
-version = "0.7.1"
+version = "0.7.2-beta.1"
 dependencies = [
  "brotli",
  "flate2",

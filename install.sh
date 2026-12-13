@@ -23,7 +23,7 @@ die() { printf 'install: %s\n' "$*" >&2; exit 1; }
 
 case "$(uname -m)" in
     arm64) TARGET=aarch64-apple-darwin ;;
-    x86_64) TARGET=x86_64-apple-darwin ;;
+    x86_64) die "this beta supports Apple Silicon only; use the earlier stable release on Intel" ;;
     *) die "unsupported architecture: $(uname -m)" ;;
 esac
 
