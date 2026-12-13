@@ -132,6 +132,7 @@ pub fn build(opts: &Options) -> Result<(), String> {
         rewrite(&staged_options, new_id)
     })?;
     let _ = std::fs::remove_file(crate::patch::backup_path(&opts.dst));
+    sign::drop_keychain_items(&opts.dst);
     register(&opts.dst);
     println!("Development copy: {}", opts.dst.display());
     Ok(())

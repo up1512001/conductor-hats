@@ -54,7 +54,7 @@ The panel inside Conductor
   verify [--app PATH]                check a patched copy end to end
   signin [--restore]                 sign the copy in to Conductor
   debug [on|off|status|read|clear]   record what the panel resolved, for diagnosis
-  reset-keychain [--app PATH]        forget what the copy stored, signing it out
+  reset-keychain [--app PATH]        sign out a legacy Tauri copy (not Electron)
   panel                              print the panel this binary carries
   guard                              print the boot guard this binary carries
 

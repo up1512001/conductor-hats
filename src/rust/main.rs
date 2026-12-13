@@ -171,6 +171,9 @@ fn main() {
         "respawn-when-idle" => respawn::run(&rest),
         "debug" => debug::run(&rest),
         "log" => debug::write(&rest),
+        "reset-keychain" if electron::is_app(&args.app) => Err(
+            "Electron Keychain service is not verified; use Conductor's sign-out control. No credentials changed.".into(),
+        ),
         "reset-keychain" => {
             sign::drop_keychain_items(&args.app);
             Ok(())

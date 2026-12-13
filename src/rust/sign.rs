@@ -134,7 +134,6 @@ pub fn resign_bundle(dst: &Path, pristine: &Path) -> Result<(), String> {
     codesign(dst, ents.as_deref())
         .map_err(|e| format!("signing the bundle {} failed: {e}", dst.display()))?;
     let _ = run("xattr", &["-cr", &dst.to_string_lossy()]);
-    drop_keychain_items(dst);
     verify(dst)
 }
 

@@ -249,3 +249,18 @@ fn legacy_dev_app_force_never_replaces_the_source_or_an_unknown_bundle() {
         );
     }
 }
+
+#[test]
+fn electron_keychain_reset_refuses_to_guess_a_service_name() {
+    let s = Sandbox::new();
+    let resources = s.path("Copy.app/Contents/Resources");
+    std::fs::create_dir_all(&resources).unwrap();
+    std::fs::write(resources.join("app.asar"), "fixture").unwrap();
+    s.hats(&[
+        "reset-keychain",
+        "--app",
+        &s.path("Copy.app").to_string_lossy(),
+    ])
+    .failed()
+    .says("Electron Keychain service is not verified");
+}

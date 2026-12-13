@@ -138,10 +138,7 @@ fn copy_only(app: &Path) -> Result<(), String> {
             "Electron patching requires an isolated Hats copy; run hats dev-app first".into(),
         );
     }
-    if !open_checked(app)?.text(MAIN)?.contains(identity::MARKER) {
-        return Err("copy identity not verified; rebuild with hats dev-app".into());
-    }
-    Ok(())
+    identity::verify(&open_checked(app)?.text(MAIN)?)
 }
 
 fn pristine_for_patch(app: &Path) -> Result<Archive, String> {
@@ -218,8 +215,8 @@ pub fn verify(app: &Path) -> Result<(), String> {
     for entry in [MAIN, PRELOAD, HTML, PANEL, GUARD] {
         archive.verify(entry)?;
     }
-    if !archive.text(MAIN)?.contains(identity::MARKER)
-        || !archive.text(HTML)?.contains(TAGS)
+    identity::verify(&archive.text(MAIN)?)?;
+    if !archive.text(HTML)?.contains(TAGS)
         || !archive.text(PANEL)?.contains(patch::MARKER)
         || devapp::bundle_id(app).as_deref() != Some(identity::COPY_ID)
         || devapp::url_scheme(app).as_deref() != Some("conductor-dev")

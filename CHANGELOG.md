@@ -15,6 +15,12 @@ Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Add Electron asset inspection, diagnostic script injection, revert and repatch.
 - Keep the Electron renderer sandbox, native permissions and minimum-version
   checks unchanged; refresh patched copies with hats repatch.
+- Resolve project and repository checkout routing against the Electron database.
+- Preserve existing routing settings and custom slash commands when installing
+  or removing Hats.
+- Stage and verify replacement bundles before replacing an existing copy.
+- Validate Apple Silicon release installation, upgrades, rollback, and the
+  updater policy; refuse unverified Electron Keychain resets.
 
 - Separate explicit chat pins from newly recorded spawn accounts. Preserve
   ambiguous legacy pins rather than silently moving conversations.

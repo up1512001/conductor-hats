@@ -36,7 +36,9 @@ normal installation. Turning routing on or off changes that global setting.
 Hats saves preexisting executable overrides and restores them on uninstall,
 without undoing a later user edit. A preexisting custom /account command is
 left untouched. Only use the copy
-with accounts for which you have authorization. The copy needs its own login.
+with accounts for which you have authorization. The copy needs its own login. Electron re-signing does not clear Keychain
+items, and the legacy reset-keychain command refuses Electron bundles. Use the
+application's normal sign-out control instead.
 
 ### Existing workspaces and shared-mode safety
 

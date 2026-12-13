@@ -3,6 +3,20 @@
 pub const COPY_ID: &str = "com.conductor.app.hats";
 pub const MARKER: &str = "__hatsElectronCopyIdentity";
 
+/// Verify the explicit identity and update policy, not just an injection marker.
+pub fn verify(main: &str) -> Result<(), String> {
+    let expected = [
+        "const __hatsElectronCopyIdentity = true;",
+        "identity.identifier = \"com.conductor.app.hats\";",
+        "identity.deepLinkScheme = \"conductor-dev\";",
+        "identity.updaterEndpoint = \"https://updates.invalid/hats-copy\";",
+    ];
+    if expected.iter().any(|line| main.matches(line).count() != 1) {
+        return Err("Electron identity or update policy does not match the supported copy".into());
+    }
+    Ok(())
+}
+
 pub fn rewrite(main: &str) -> Result<String, String> {
     let anchor = "var identity = resolveIdentity();";
     let paths_anchor =
@@ -42,6 +56,9 @@ mod tests {
         assert!(!patched.contains("identity.productName ="));
         assert!(patched.contains("__hatsCopyFs.mkdirSync(paths.appData"));
         assert!(patched.contains("isSymbolicLink()"));
+        assert!(verify(&patched).is_ok());
+        assert!(verify(&patched.replace("https://updates.invalid/hats-copy", "https://example.com")).is_err());
+        assert!(verify(&patched.replace("identity.identifier = \"com.conductor.app.hats\";", "")).is_err());
         assert!(rewrite(&patched).is_err());
         assert!(rewrite(&format!("{source}\n{source}")).is_err());
     }
