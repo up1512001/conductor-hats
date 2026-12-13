@@ -102,11 +102,9 @@ fn wait_then_move(agent: &str, profile: &str, session: &str) {
         if stale.is_empty() {
             return;
         }
-        if idle(session) {
-            if stop(&stale) {
-                forget(agent, session);
-                return;
-            }
+        if idle(session) && stop(&stale) {
+            forget(agent, session);
+            return;
         }
         std::thread::sleep(POLL);
     }
