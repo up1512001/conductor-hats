@@ -1,6 +1,4 @@
-//! The routes file: one workspace path per line, tab or space, then a profile.
-//!
-//! `default<TAB><profile>` is the fallback when nothing else matches.
+//! Provider-scoped workspace routes. Legacy two-column rows remain readable.
 
 use std::path::Path;
 
@@ -21,8 +19,12 @@ pub struct Match {
 /// macOS `/var` is a symlink to `/private/var`, and a route recorded from a shell
 /// keeps the logical path while a resolved one does not, so comparing only one
 /// form silently matches nothing.
-pub fn resolve(dir: &Path) -> Option<Match> {
+pub fn resolve(agent: &str, dir: &Path) -> Option<Match> {
     let text = std::fs::read_to_string(paths::routes_file()).ok()?;
+    resolve_text(agent, dir, &text)
+}
+
+pub fn resolve_text(agent: &str, dir: &Path, text: &str) -> Option<Match> {
     let forms = both_forms(dir);
 
     let mut best: Option<(usize, Match)> = None;
@@ -33,9 +35,12 @@ pub fn resolve(dir: &Path) -> Option<Match> {
         if line.is_empty() || line.starts_with('#') {
             continue;
         }
-        let Some((path, profile)) = split(line) else {
+        let Some((provider, path, profile)) = parse(line) else {
             continue;
         };
+        if provider != agent {
+            continue;
+        }
         let Some(profile) = id::profile_or_none(profile) else {
             continue;
         };
@@ -49,7 +54,7 @@ pub fn resolve(dir: &Path) -> Option<Match> {
         };
         if best
             .as_ref()
-            .map(|(len, _)| path.len() > *len)
+            .map(|(len, previous)| (exact, path.len()) >= (previous.exact, *len))
             .unwrap_or(true)
         {
             best = Some((
@@ -70,15 +75,32 @@ pub fn resolve(dir: &Path) -> Option<Match> {
     })
 }
 
-fn split(line: &str) -> Option<(&str, &str)> {
-    let at = line.find(['\t', ' '])?;
-    let (path, rest) = line.split_at(at);
-    let profile = rest.trim();
-    if path.is_empty() || profile.is_empty() {
-        None
-    } else {
-        Some((path, profile))
+/// New rows contain provider, path and profile, separated by tabs. A legacy row
+/// belongs to Codex only when its profile exists there and not in Claude.
+/// Ambiguous legacy names keep their historical Claude default.
+pub fn parse(line: &str) -> Option<(&str, &str, &str)> {
+    if line.trim().is_empty() || line.starts_with('#') {
+        return None;
     }
+    let (first, rest) = line.split_once('\t').or_else(|| line.split_once(' '))?;
+    if first == "claude" || first == "codex" {
+        let (path, profile) = rest.split_once('\t')?;
+        return Some((first, path, id::profile_or_none(profile.trim())?));
+    }
+    let profile = id::profile_or_none(rest.trim())?;
+    let agent = if paths::profile_dir("codex", profile).is_dir()
+        && !paths::profile_dir("claude", profile).is_dir()
+    {
+        "codex"
+    } else {
+        "claude"
+    };
+    Some((agent, first, profile))
+}
+
+pub fn same_key(a: &str, b: &str) -> bool {
+    a == b || (a != "default" && b != "default"
+        && paths::normalize(Path::new(a)) == paths::normalize(Path::new(b)))
 }
 
 /// A path as written, and as the filesystem resolves it.

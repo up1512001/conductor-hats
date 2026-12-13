@@ -44,7 +44,7 @@ fn a_hundred_concurrent_route_writes_all_survive() {
 
     let mut keys: Vec<&str> = written
         .iter()
-        .map(|l| l.split('\t').next().unwrap())
+        .map(|l| l.split('\t').nth(1).unwrap())
         .collect();
     keys.sort_unstable();
     keys.dedup();
@@ -72,7 +72,7 @@ fn concurrent_writes_leave_no_partial_lines() {
             continue;
         }
         assert!(
-            line.starts_with('/') && line.ends_with("\twork"),
+            line.starts_with("claude\t/") && line.ends_with("\twork"),
             "truncated or interleaved line {line:?} in:\n{routes}"
         );
     }
@@ -97,7 +97,7 @@ fn an_unrelated_route_is_not_lost_by_a_concurrent_write() {
     });
 
     let routes = s.read("accounts/routes");
-    let want = format!("{keep}\tpersonal");
+    let want = format!("claude\t{keep}\tpersonal");
     assert_eq!(
         routes.lines().filter(|l| *l == want).count(),
         1,
@@ -106,7 +106,7 @@ fn an_unrelated_route_is_not_lost_by_a_concurrent_write() {
 }
 
 #[test]
-fn concurrent_session_pins_do_not_collide() {
+fn concurrent_started_records_do_not_create_implicit_pins() {
     let s = Sandbox::new();
     s.profile("claude", "work");
     s.hats(&["use", "work", "claude", &s.workspace("ws-a")])
@@ -121,19 +121,13 @@ fn concurrent_session_pins_do_not_collide() {
         }
     });
 
-    /* `started` is a directory beside the pins, holding what each chat's agent
-     * actually took. Both are per session and both have to survive the race. */
     let dir = s.accounts().join("sessions/claude");
     let pins: Vec<_> = std::fs::read_dir(&dir)
-        .expect("session pins")
+        .expect("session records")
         .flatten()
         .filter(|e| e.path().is_file())
         .collect();
-    assert_eq!(pins.len(), 50, "every session got its own pin");
-    for pin in pins {
-        let body = std::fs::read_to_string(pin.path()).unwrap_or_default();
-        assert_eq!(body.trim(), "work", "every pin names the routed account");
-    }
+    assert!(pins.is_empty(), "router-created records are not explicit pins");
 
     let started: Vec<_> = std::fs::read_dir(dir.join("started"))
         .expect("what each chat started on")

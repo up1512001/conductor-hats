@@ -17,6 +17,7 @@ Choosing one
   use <profile> [agent] [path]       point this workspace at a profile
   pin <profile> [agent] [session]    point one chat at a profile
   unpin [agent] [session]            let that chat follow the workspace
+  restart [agent] [session] [--force] restart only the selected routed agent
   bind <profile> [agent] [repo]      point a whole repository at one
   unbind [agent] [repo]              drop a repository binding
   assign <profile> [path]            the same as use, by path

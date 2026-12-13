@@ -43,6 +43,7 @@ mod repatch;
 mod report;
 mod resolve;
 mod respawn;
+mod restart;
 mod router;
 mod routes;
 mod serve;

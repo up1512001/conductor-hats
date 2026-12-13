@@ -5,7 +5,7 @@
 //! the process after it will take. They differ exactly when a chat has been
 //! pointed somewhere new and not yet restarted.
 
-use crate::{places, remote, routes, session, settings, store};
+use crate::{places, remote, session, store};
 
 #[derive(serde::Serialize)]
 struct Wire<'a> {
@@ -178,31 +178,12 @@ fn presentation_title(session: &str, workspace: &str) -> String {
     words
 }
 
-/// A chat with no pin follows its workspace, so the workspace's answer is what
-/// its next process will take.
-///
-/// Deliberately not `store::effective_dir`. That goes through `resolve::decide`,
-/// which is the router's decision and therefore writes: it can spend the account
-/// chosen for a new workspace and record a route as a side effect. A listing
-/// must not do that, and this one is part of each changed mobile snapshot.
-///
-/// So the read-only layers only, in the router's own order: an exact route, then
-/// a repository binding, then a parent route or the default. Resolved once per
-/// workspace rather than once per chat, which keeps large snapshots fast.
+/// A chat with no pin follows the read-only workspace decision.
 fn workspace_account(agent: &str, path: &str) -> String {
-    let dir = std::path::Path::new(path);
-    let found = routes::resolve(dir);
-    if let Some(m) = &found {
-        if m.exact {
-            return m.profile.clone();
-        }
-    }
-    if let Some(bound) = settings::repo_binding(agent, &store::repo_root(dir)) {
-        if let Some(name) = store::profile_from_dir(&bound) {
-            return name;
-        }
-    }
-    found.map(|m| m.profile).unwrap_or_default()
+    store::effective_dir(agent, std::path::Path::new(path))
+        .as_deref()
+        .and_then(store::profile_from_dir)
+        .unwrap_or_default()
 }
 
 fn fill_next(chats: &mut [Chat]) {

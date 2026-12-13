@@ -83,6 +83,9 @@ pub fn would_take(agent: &str, dir: &Path) -> Option<String> {
 /// A workspace that already existed reports neither. It has its own account and
 /// the choice is not for it.
 pub fn for_display(agent: &str, dir: &Path) -> Option<String> {
+    if crate::routes::resolve(agent, dir).is_some_and(|m| m.exact) {
+        return None;
+    }
     if let Some(name) = would_take(agent, dir) {
         return Some(name);
     }
@@ -103,6 +106,5 @@ pub fn take(agent: &str, dir: &Path) -> Option<String> {
      * written below is what fixes each of them in place. */
     let name = would_take(agent, dir)?;
     let key = dir.to_string_lossy().to_string();
-    let _ = store::write_route(&key, &name);
-    Some(name)
+    store::claim_route(agent, &key, &name).ok()
 }

@@ -59,6 +59,7 @@ pub fn is_account_command(cmd: &str) -> bool {
             | "session"
             | "pin"
             | "unpin"
+            | "restart"
             | "install"
             | "uninstall"
             | "chats"
@@ -245,6 +246,12 @@ pub fn run(cmd: &str, rest: &[String]) -> Result<(), String> {
             let dir = paths::workspace_dir();
             let target = session::target(&agent, &dir, positional.get(skip))?;
             session::unpin(&agent, &target)
+        }
+        "restart" => {
+            let agent = agent_of(positional.first())?;
+            let dir = paths::workspace_dir();
+            let target = session::target(&agent, &dir, positional.get(1))?;
+            crate::restart::run(&agent, &target, &dir, rest.iter().any(|a| a == "--force"))
         }
         "install" => wiring::install(),
         "uninstall" => wiring::uninstall(),

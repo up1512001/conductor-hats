@@ -50,7 +50,7 @@ fn a_crafted_session_id_writes_no_pin_outside_the_sessions_directory() {
 }
 
 #[test]
-fn a_valid_session_id_still_pins() {
+fn a_valid_session_id_records_started_without_implicitly_pinning() {
     let s = Sandbox::new();
     s.profile("claude", "work");
     s.profile("claude", "personal");
@@ -61,8 +61,8 @@ fn a_valid_session_id_still_pins() {
     s.hats(&["use", "personal", "claude", &ws]).ok();
     let got = s.route("claude", "ws-a", &["--session-id=abc123"]);
     assert!(
-        got.ends_with("/claude/work"),
-        "a running session keeps its account: {got}"
+        got.ends_with("/claude/personal"),
+        "a new spawn follows the changed workspace route: {got}"
     );
 }
 

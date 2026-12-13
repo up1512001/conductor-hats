@@ -39,7 +39,7 @@ fn use_is_idempotent() {
     let routes = s.read("accounts/routes");
     let written = routes
         .lines()
-        .filter(|l| l.starts_with(&format!("{ws}\t")))
+        .filter(|l| l.starts_with(&format!("claude\t{ws}\t")))
         .count();
     assert_eq!(written, 1, "one route per workspace:\n{routes}");
     assert_eq!(s.route("claude", "ws-a", &[]), claude_dir(&s, "work"));
@@ -174,4 +174,27 @@ fn argv_is_forwarded_untouched() {
 fn nothing_configured_changes_nothing() {
     let s = Sandbox::new();
     assert_eq!(s.route("claude", "ws-a", &[]), "");
+}
+
+#[test]
+fn claude_and_codex_routes_do_not_overwrite_each_other() {
+    let s = Sandbox::new();
+    s.profile("claude", "work");
+    s.profile("codex", "personal");
+    let ws = s.workspace("ws-a");
+    s.hats(&["use", "work", "claude", &ws]).ok();
+    s.hats(&["use", "personal", "codex", &ws]).ok();
+    assert_eq!(s.route("claude", "ws-a", &[]), claude_dir(&s, "work"));
+    assert!(s.route("codex", "ws-a", &[]).ends_with("/codex/personal"));
+}
+
+#[test]
+fn legacy_codex_only_routes_remain_readable() {
+    let s = Sandbox::new();
+    s.profile("claude", "work");
+    s.profile("codex", "personal");
+    let ws = s.workspace("ws-a");
+    std::fs::write(s.accounts().join("routes"), format!("{ws}\tpersonal\n")).unwrap();
+    s.hats(&["use", "work", "claude", &ws]).ok();
+    assert!(s.route("codex", "ws-a", &[]).ends_with("/codex/personal"));
 }

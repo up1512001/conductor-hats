@@ -182,3 +182,35 @@ started yet, or one that started before hats began keeping this.
 
 `--json` prints the same list as an array, which is what anything drawing a
 screen should read. Archived workspaces and hidden chats are left out of both.
+
+## Account switching and recovery
+
+`hats use <profile> <agent>` updates only that provider's workspace route.
+New sessions record the account they started on separately from an explicit pin.
+`hats pin` continues to override the workspace. Existing v0.7.1 pin files do not
+record their origin, so they are preserved conservatively. To make an existing
+chat follow the workspace, run `hats unpin <agent> <session>` and resume it.
+
+Old route rows are accepted. A legacy profile found only under Codex is treated
+as Codex; an ambiguous legacy profile name keeps the Claude default. Set the
+Codex route explicitly with `hats use <profile> codex [path]` if required.
+
+`hats json`, `hats which`, and `hats doctor` preview routing without claiming a
+new-workspace selection. The exact workspace route outranks the composer choice.
+The `started` field is the last recorded spawn, not a provider identity check.
+
+If an idle chat does not restart automatically, run `hats restart claude <session>`
+from its workspace. It requires Conductor to confirm idle state. Only if the chat
+is definitely idle but its database state is unavailable, use `--force` to
+request termination of that one matching routed process. This can interrupt a
+reply if used while the chat is working. Send the next message to resume it.
+If the matching process is not discoverable, reopen the chat or Conductor.
+
+API credentials require separate configuration. A profile-local `settings.json`
+(not the default shared symlink) can contain Claude Code's supported API settings
+or `apiKeyHelper`. Hats can report that such credentials are configured without
+printing them. It cannot prove that a key is accepted or that global environment
+or project settings do not override authentication. Do not put secrets in shared
+settings, repository files, bug reports, or command output. OAuth logout and
+API credential removal remain separate operations. This change does not migrate
+or modify any existing profile settings or credentials.

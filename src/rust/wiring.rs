@@ -141,7 +141,9 @@ pub fn doctor(dir: &Path) -> Result<(), String> {
     }
 
     for name in paths::profiles("claude") {
-        if !profile::signed_in("claude", &name) {
+        if profile::local_api_configured("claude", &name) {
+            println!("note:     profile '{name}' has local API configuration (authentication not verified)");
+        } else if !profile::signed_in("claude", &name) {
             println!("warn:     profile '{name}' is not signed in");
             ok = false;
         }
@@ -169,24 +171,18 @@ pub fn doctor(dir: &Path) -> Result<(), String> {
         if t.is_empty() || t.starts_with('#') {
             continue;
         }
-        let Some((key, rest)) = t.split_once(['\t', ' ']) else {
+        let Some((agent, key, routed)) = crate::routes::parse(t) else {
             continue;
         };
-        let routed = rest.trim();
-        if routed.is_empty() {
-            continue;
-        }
-        if !paths::profile_dir("claude", routed).is_dir()
-            && !paths::profile_dir("codex", routed).is_dir()
-        {
-            println!("warn:     route {key} points at missing profile '{routed}'");
+        if !paths::profile_dir(agent, routed).is_dir() {
+            println!("warn:     route {key} points at missing profile '{routed}' ({agent})");
             ok = false;
         }
     }
 
     if store::router_installed() {
         let bound = settings::repo_binding("claude", &store::repo_root(dir));
-        match (resolve::decide("claude", dir, None, bound.is_some()), bound) {
+        match (resolve::preview("claude", dir, None, bound.is_some()), bound) {
             (Some(name), _) => println!("dry run:  {} -> {name}", dir.display()),
             (None, Some(binding)) => println!(
                 "dry run:  {} -> {binding} (repository binding)",

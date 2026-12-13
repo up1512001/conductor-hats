@@ -57,15 +57,12 @@ pub fn run(agent: &str, args: Vec<String>) -> ! {
     let (profile, binary, session) = decision;
 
     if let Some(profile) = profile {
-        /* Recorded here rather than inside the decision, because the decision
-         * returns early when a pin already answers it and a respawn under a pin
-         * is exactly when what the chat is running on changes. */
-        if let Some(id) = session.as_deref() {
-            crate::session::record_started(agent, id, &profile);
-        }
         let dir = paths::profile_dir(agent, &profile);
         if dir.is_dir() {
             std::env::set_var(var, &dir);
+            if let Some(id) = session.as_deref() {
+                crate::session::record_started(agent, id, &profile);
+            }
         } else {
             eprintln!(
                 "{agent}-router: profile '{profile}' has no config dir at {} \
