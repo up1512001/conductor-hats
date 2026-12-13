@@ -191,5 +191,14 @@ fn shared_native_data_round_trip() {
     assert_eq!(sql(&db, &count, true), "1");
     stop_and_wait(&stock, &db, original);
     assert_eq!(sql(&db, "pragma quick_check", true), "ok");
+    let manifest = crate::workspace_snapshot::read_metadata(&db).unwrap();
+    assert_eq!(manifest["format"], "hats-workspace-metadata-v1");
+    assert!(manifest["workspaces"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|row| row["local_id"] == id && row["name"] == "Existing workspace"));
+    sign::verify(&stock).unwrap();
+    println!("Offline metadata snapshot read the actual vendor-created database");
     println!("Shared native data probe: existing workspace preserved, both launch orders exclusive, stock reopened its database");
 }

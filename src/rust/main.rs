@@ -62,6 +62,7 @@ mod urlhandler;
 mod verify;
 mod wiring;
 mod workspace_schema;
+mod workspace_snapshot;
 
 use std::path::{Path, PathBuf};
 
@@ -159,6 +160,7 @@ fn main() {
         }),
         "workspaces" | "repos" => places::run(cmd),
         "database-check" => workspace_schema::check(),
+        "workspace-snapshot" => workspace_snapshot::run(&rest),
         "resolve-session" => {
             session::print_workspace(rest.first().map(String::as_str).unwrap_or(""))
         }

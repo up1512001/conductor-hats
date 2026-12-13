@@ -35,6 +35,7 @@ Reporting
   json [path]                        machine-readable, for the panel
   workspaces                         every workspace Conductor knows, name and path
   repos                              every repository, the same
+  workspace-snapshot <name>          offline local workspace metadata inventory
   resolve <workspace-id>             its path, for the panel
   resolve-repo <repository-id>       the same for a repository
   check [path]                       one line, for an agent prompt

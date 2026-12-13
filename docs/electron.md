@@ -54,8 +54,25 @@ The CI-only instance-lock probe tests both launch orders on a disposable runner
 while keeping the two native databases separate. A second CI-only candidate
 opens a disposable, populated stock database and checks that the native server
 really holds that file, that both competing launches are refused, and that the
-original can reopen the intact database. Neither probe proves credential
-compatibility. Requests for `--shared` currently fail before modifying anything.
+original can reopen the intact database. The native-data probe passed both launch orders on 0.105.0, but the candidate
+shares appData and appConfig with stock. The vendor-created database contains
+a secrets table and settings and identity-association tables. A signed-out
+lock test does not establish that native credential handling, mobile scope
+or agent routing are safe with a signed-in database. Requests for `--shared`
+therefore still fail before modifying anything.
+
+For a read-only inventory, quit Conductor and run
+`hats workspace-snapshot before-migration` on Apple Silicon. This reads the
+stock database at its normal location, ignores database overrides, and refuses
+an open or linked source, unsupported schema, or existing output file.
+It creates a private JSON file under `~/.conductor-hats-snapshots/` containing
+local workspace paths, project and repository associations, checkout paths,
+names and branches. It does not copy credential tables, chat history, scripts,
+remote URLs, settings blobs or cloud-hosted and organization workspaces.
+Treat the manifest as sensitive local metadata. It is not an importable
+Conductor database. Use it as a reference when reopening repositories through
+the normal app UI with fresh checkout paths. This does not automatically
+restore workspaces or settings and is not equivalent to live shared access.
 Existing Hats profiles and routes remain in `~/.conductor-accounts`.
 Do not enable a remote debugger or disable its sandbox.
 

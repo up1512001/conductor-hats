@@ -22,6 +22,10 @@ Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Validate Apple Silicon release installation, upgrades, rollback, and the
   updater policy; refuse unverified Electron Keychain resets.
 
+- Add an offline local workspace metadata inventory, excluding credential
+  tables and refusing to replace an existing snapshot. Live shared access
+  remains unavailable pending credential and routing isolation verification.
+
 - Separate explicit chat pins from newly recorded spawn accounts. Preserve
   ambiguous legacy pins rather than silently moving conversations.
 - Scope routes by provider; keep legacy route rows readable.
