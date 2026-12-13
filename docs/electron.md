@@ -49,9 +49,11 @@ credential access. A shared-data mode needs verified mutual exclusion with the
 unmodified vendor application and explicit migration/rollback behavior;
 the isolated mode is the only supported mode until those checks are complete.
 The CI-only instance-lock probe tests both launch orders on a disposable runner
-while keeping the two native databases separate. It does not authorize live
-shared access or prove credential compatibility. Requests for `--shared`
-currently fail before modifying anything.
+while keeping the two native databases separate. A second CI-only candidate
+opens a disposable, populated stock database and checks that the native server
+really holds that file, that both competing launches are refused, and that the
+original can reopen the intact database. Neither probe proves credential
+compatibility. Requests for `--shared` currently fail before modifying anything.
 Existing Hats profiles and routes remain in `~/.conductor-accounts`.
 Do not enable a remote debugger or disable its sandbox.
 

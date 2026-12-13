@@ -7,6 +7,8 @@ mod scripts;
 
 #[cfg(test)]
 mod lock_probe;
+#[cfg(test)]
+mod shared_layout;
 
 use std::io::Write;
 use std::path::{Path, PathBuf};

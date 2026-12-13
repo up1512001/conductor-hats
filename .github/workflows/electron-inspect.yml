@@ -198,3 +198,7 @@ jobs:
         run: |
           set -euo pipefail
           HATS_LOCK_REFERENCE="$REFERENCE_APP" cargo test --bin hats electron::lock_probe::stock_and_copy_contend_for_the_same_lock -- --ignored --exact --nocapture
+      - name: Probe existing native data with both launch orders
+        if: success() || steps.fmt.outcome == 'failure'
+        run: |
+          HATS_LOCK_REFERENCE="$REFERENCE_APP" cargo test --bin hats electron::lock_probe::shared_native_data_round_trip -- --ignored --exact --nocapture
