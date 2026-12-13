@@ -16,6 +16,9 @@ with local_workspaces as (
            workspace_path, state, branch, intended_target_branch
     from workspaces where workspace_path is not null and workspace_path != ''
       and hosting_server_url is null and organization_id is null
+      and (project_id is null or exists (
+          select 1 from projects p where p.id = workspaces.project_id
+          and p.organization_id is null))
 ), local_repos as (
     select id, name, display_name, root_path, default_branch
     from repos where root_path is not null and root_path != ''

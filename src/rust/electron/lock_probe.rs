@@ -103,6 +103,39 @@ fn exercise(leader: &Path, leader_id: &str, other: &Path, other_id: &str, home: 
     println!("Instance-lock probe: {leader_id} rejected {other_id} before native database initialization");
 }
 
+/// Refuse a linked database in a real isolated bundle before native startup.
+fn reject_linked_database(app: &Path, root: &Path) {
+    for hard in [false, true] {
+        let home = root.join(if hard { "hardlink" } else { "symlink" });
+        let stock = database(&home, "com.conductor.app");
+        let copy = database(&home, super::identity::COPY_ID);
+        std::fs::create_dir_all(stock.parent().unwrap()).unwrap();
+        std::fs::create_dir_all(copy.parent().unwrap()).unwrap();
+        let sentinel = b"unmodified stock database sentinel";
+        std::fs::write(&stock, sentinel).unwrap();
+        if hard {
+            std::fs::hard_link(&stock, &copy).unwrap();
+        } else {
+            std::os::unix::fs::symlink(&stock, &copy).unwrap();
+        }
+        let mut child = spawn(app, &home, "unsafe-copy");
+        let deadline = Instant::now() + Duration::from_secs(30);
+        let status = loop {
+            if let Some(status) = child.0.try_wait().unwrap() {
+                break status;
+            }
+            assert!(Instant::now() < deadline, "linked copy failed to exit");
+            std::thread::sleep(Duration::from_millis(250));
+        };
+        let log = std::fs::read_to_string(home.join("unsafe-copy.log")).unwrap();
+        assert!(!status.success());
+        assert!(log.contains("[hats-copy] unsafe-data-path"));
+        assert_eq!(std::fs::read(&stock).unwrap(), sentinel);
+        assert!(!stock.with_extension("db-wal").exists());
+    }
+    println!("Isolated Electron rejected linked databases before native startup");
+}
+
 #[test]
 #[ignore = "requires a disposable GitHub-hosted ARM64 macOS runner and official signed package"]
 fn stock_and_copy_contend_for_the_same_lock() {
@@ -121,6 +154,8 @@ fn stock_and_copy_contend_for_the_same_lock() {
         mode: super::DataMode::Isolated,
     })
     .unwrap();
+
+    reject_linked_database(&probe, &root);
 
     let mut archive = open_checked(&probe).unwrap();
     let main = archive.text(MAIN).unwrap();

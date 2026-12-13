@@ -8,6 +8,8 @@ Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+- Refuse database and journal aliases before Electron native startup, and prevent
+  copy-scoped read commands from resolving a linked stock database.
 ## 0.7.2-beta.1
 
 **Apple Silicon beta.** Validated against Conductor 0.105.0. The isolated

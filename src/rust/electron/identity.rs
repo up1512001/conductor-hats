@@ -17,6 +17,42 @@ pub fn verify(main: &str) -> Result<(), String> {
     Ok(())
 }
 
+const DATA_GUARD: &str = r#"
+function __hatsCheckCopyData(data) {
+  try {
+    const path = require("node:path");
+    const home = require("node:os").homedir();
+    const parts = ["Library", "Application Support", "com.conductor.app.hats"];
+    if (data !== path.join(home, ...parts)) throw new Error("unexpected copy data path");
+    let current = home;
+    function check(target, directory) {
+      let stat;
+      try { stat = __hatsCopyFs.lstatSync(target); }
+      catch (error) { if (error?.code === "ENOENT") return; throw error; }
+      if (stat.isSymbolicLink() ||
+          (directory ? !stat.isDirectory() : !stat.isFile() || stat.nlink !== 1)) {
+        throw new Error("unsafe copy data path");
+      }
+    }
+    for (const part of parts) {
+      current = path.join(current, part);
+      check(current, true);
+    }
+    for (const name of ["electron", "electron-shared", "agent-binaries"]) {
+      check(path.join(data, name), true);
+    }
+    for (const name of ["conductor.db", "conductor.db-wal", "conductor.db-shm",
+                        "conductor.db-journal", "settings-cache.json"]) {
+      check(path.join(data, name), false);
+    }
+  } catch {
+    console.error("[hats-copy] unsafe-data-path");
+    require("electron").app.exit(1);
+    process.exit(1);
+  }
+}
+"#;
+
 pub fn rewrite(main: &str) -> Result<String, String> {
     let anchor = "var identity = resolveIdentity();";
     let paths_anchor =
@@ -36,7 +72,7 @@ pub fn rewrite(main: &str) -> Result<String, String> {
     /* The settings cache is constructed before the native server creates its
      * directories. Initialize only this isolated copy's data directory. */
     let setup = format!(
-        "{paths_anchor}\nconst __hatsCopyFs = require(\"node:fs\");\n__hatsCopyFs.mkdirSync(paths.appData, {{ recursive: true, mode: 0o700 }});\nif (__hatsCopyFs.lstatSync(paths.appData).isSymbolicLink()) throw new Error(\"Hats copy data directory must not be a symlink\");\n"
+        "{paths_anchor}\nconst __hatsCopyFs = require(\"node:fs\");\n{DATA_GUARD}\n__hatsCheckCopyData(paths.appData);\n__hatsCopyFs.mkdirSync(paths.appData, {{ recursive: true, mode: 0o700 }});\n"
     );
     Ok(main
         .replacen(anchor, &code, 1)

@@ -116,3 +116,35 @@ fn stock_scope_and_isolated_scope_never_share_session_pins_or_pending_choices() 
         .says("personal")
         .silent_about("work");
 }
+
+#[test]
+fn isolated_database_aliases_never_resolve_stock_workspaces() {
+    let s = Sandbox::new();
+    let prod = database(&s, "com.conductor.app", "production");
+    let dev = database(&s, "com.conductor.app.hats", "development");
+    let selected = [("CONDUCTOR_APP_IDENTIFIER", "com.conductor.app.hats")];
+    std::fs::remove_file(&dev).unwrap();
+    std::os::unix::fs::symlink(&prod, &dev).unwrap();
+    s.hats_env(&["workspaces"], &selected)
+        .ok()
+        .silent_about("production");
+    std::fs::remove_file(&dev).unwrap();
+    std::fs::hard_link(&prod, &dev).unwrap();
+    s.hats_env(&["workspaces"], &selected)
+        .ok()
+        .silent_about("production");
+    std::fs::remove_file(&dev).unwrap();
+    database(&s, "com.conductor.app.hats", "development");
+    let journal = dev.with_extension("db-wal");
+    std::os::unix::fs::symlink(&prod, &journal).unwrap();
+    assert!(
+        s.hats_env(&["workspaces"], &selected)
+            .ok()
+            .stdout
+            .is_empty()
+    );
+    std::fs::remove_file(&journal).unwrap();
+    s.hats_env(&["workspaces"], &selected)
+        .ok()
+        .says("development");
+}

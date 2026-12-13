@@ -185,8 +185,8 @@ function __hatsSharedPrepare() {
     let main = replace_once(main, MKDIR, "")?;
     let main = replace_once(
         main,
-        "if (__hatsCopyFs.lstatSync(paths.appData).isSymbolicLink()) throw new Error(\"Hats copy data directory must not be a symlink\");",
-        "",
+        "__hatsCheckCopyData(paths.appData);",
+        "__hatsCheckCopyData(__hatsPrivatePaths.appData);",
     )?;
     /* Acquire once, using the vendor's exact app instance. The original startup
      * branch checks the result rather than attempting a second acquisition. */

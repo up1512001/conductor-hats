@@ -2,6 +2,7 @@
 
 mod archive;
 mod bundle;
+mod data_path;
 mod identity;
 mod mode;
 mod scope;
@@ -21,6 +22,7 @@ use archive::Archive;
 
 pub use bundle::{build, rebuild};
 pub(crate) use bundle::{ensure_stopped, stage_copy};
+pub(crate) use data_path::readable as readable_database;
 pub(crate) use mode::{current_mode, select_mode, DataMode};
 pub use scope::{copy_database, isolated_scope, native_identifier, scoped_identifier};
 pub(crate) use scripts::patch_scripts;

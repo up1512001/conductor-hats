@@ -47,7 +47,10 @@ pub(crate) fn databases() -> Vec<PathBuf> {
         return Vec::new();
     }
     if let Some(path) = own.or(configured) {
-        return path.is_file().then_some(path).into_iter().collect();
+        return crate::electron::readable_database(&path)
+            .then_some(path)
+            .into_iter()
+            .collect();
     }
     let support = crate::paths::home().join("Library/Application Support");
     let Ok(entries) = std::fs::read_dir(&support) else {
@@ -57,7 +60,7 @@ pub(crate) fn databases() -> Vec<PathBuf> {
         .flatten()
         .filter(|e| e.file_name().to_string_lossy().starts_with("com.conductor"))
         .map(|e| e.path().join("conductor.db"))
-        .filter(|p| p.is_file())
+        .filter(|p| crate::electron::readable_database(p))
         .collect();
     found.sort();
     found
