@@ -120,4 +120,3 @@ pub(crate) fn cmd_revert(args: &Args) -> Result<(), String> {
     println!("signature valid");
     Ok(())
 }
-

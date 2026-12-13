@@ -20,7 +20,11 @@ fn sign_existing(path: &Path) -> Result<(), String> {
     .map_err(|e| format!("{}: {e}", path.display()))
 }
 
-fn collect(root: &Path, files: &mut Vec<PathBuf>, bundles: &mut Vec<PathBuf>) -> Result<(), String> {
+fn collect(
+    root: &Path,
+    files: &mut Vec<PathBuf>,
+    bundles: &mut Vec<PathBuf>,
+) -> Result<(), String> {
     for entry in std::fs::read_dir(root).map_err(|e| e.to_string())? {
         let entry = entry.map_err(|e| e.to_string())?;
         let kind = entry.file_type().map_err(|e| e.to_string())?;
@@ -30,10 +34,13 @@ fn collect(root: &Path, files: &mut Vec<PathBuf>, bundles: &mut Vec<PathBuf>) ->
         }
         if kind.is_dir() {
             collect(&path, files, bundles)?;
-            if path.extension().and_then(|s| s.to_str()).is_some_and(|s| {
-                matches!(s, "app" | "framework" | "xpc" | "appex" | "bundle")
-            }) && (path.join("Contents/Info.plist").is_file() ||
-                path.join("Resources/Info.plist").is_file()) {
+            if path
+                .extension()
+                .and_then(|s| s.to_str())
+                .is_some_and(|s| matches!(s, "app" | "framework" | "xpc" | "appex" | "bundle"))
+                && (path.join("Contents/Info.plist").is_file()
+                    || path.join("Resources/Info.plist").is_file())
+            {
                 bundles.push(path);
             }
         } else if kind.is_file() && is_mach_o(&path) {
@@ -49,14 +56,22 @@ fn required_entitlements(app: &Path) -> Result<(), String> {
         .arg(app)
         .output()
         .map_err(|e| e.to_string())?;
-    if !out.status.success() || !String::from_utf8_lossy(&out.stdout).contains("com.apple.security.cs.allow-jit") {
-        return Err(format!("{} is missing its original JIT entitlement", app.display()));
+    if !out.status.success()
+        || !String::from_utf8_lossy(&out.stdout).contains("com.apple.security.cs.allow-jit")
+    {
+        return Err(format!(
+            "{} is missing its original JIT entitlement",
+            app.display()
+        ));
     }
     Ok(())
 }
 
 pub fn verify_electron(app: &Path) -> Result<(), String> {
-    run("codesign", &["--verify", "--deep", "--strict", &app.to_string_lossy()])?;
+    run(
+        "codesign",
+        &["--verify", "--deep", "--strict", &app.to_string_lossy()],
+    )?;
     required_entitlements(app)?;
     let renderer = app.join("Contents/Frameworks/Conductor Helper (Renderer).app");
     if !renderer.is_dir() {

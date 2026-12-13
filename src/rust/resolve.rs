@@ -113,9 +113,12 @@ pub fn agent_binary(agent: &str) -> Option<PathBuf> {
     for dir in [
         bundled_dir,
         app_dir.map(|p| p.join("bin")),
-        Some(support.join("com.conductor.app.hats/bin")),
         Some(support.join("com.conductor.app/bin")),
-    ].into_iter().flatten() {
+        Some(support.join("com.conductor.app.hats/bin")),
+    ]
+    .into_iter()
+    .flatten()
+    {
         let bundled = dir.join(agent);
         if is_executable(&bundled) {
             return Some(bundled);

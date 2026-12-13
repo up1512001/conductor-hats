@@ -64,10 +64,9 @@ jobs:
           printf 'REFERENCE_APP=%s\n' "$APP" >> "$GITHUB_ENV"
       - name: Patch and verify the official release
         if: success() || steps.fmt.outcome == 'failure'
-        env:
-          CONDUCTOR_ACCOUNTS_ROOT: ${{ runner.temp }}/hats-electron-test
         run: |
           set -euo pipefail
+          export CONDUCTOR_ACCOUNTS_ROOT="$HOME/.conductor-accounts"
           HATS="$PWD/target/release/hats"
           test -x "$HATS"
           DEV="$RUNNER_TEMP/Conductor Dev.app"
@@ -93,3 +92,40 @@ jobs:
           "$HATS" verify --app "$DEV"
           test "$BEFORE" = "$(shasum -a 256 "$ARCHIVE")"
           codesign --verify --strict "$REFERENCE_APP"
+
+      - name: Smoke-test the Electron renderer and native bridge
+        if: success() || steps.fmt.outcome == 'failure'
+        run: |
+          set -euo pipefail
+          HATS="$PWD/target/release/hats"
+          DEV="$RUNNER_TEMP/Conductor Dev.app"
+          export CONDUCTOR_ACCOUNTS_ROOT="$HOME/.conductor-accounts"
+          "$HATS" install
+          "$HATS" guard > "$RUNNER_TEMP/hats-smoke.js"
+          "$HATS" panel >> "$RUNNER_TEMP/hats-smoke.js"
+          printf '\n;\n' >> "$RUNNER_TEMP/hats-smoke.js"
+          MARKER="$RUNNER_TEMP/hats-electron-smoke.ok"
+          node tools/electron-smoke.mjs "$MARKER" >> "$RUNNER_TEMP/hats-smoke.js"
+          "$HATS" patch --app "$DEV" --prepend --script "$RUNNER_TEMP/hats-smoke.js"
+          EXECUTABLE="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$DEV/Contents/Info.plist")"
+          env -i HOME="$HOME" USER="$USER" LOGNAME="$USER" SHELL=/bin/bash \
+            PATH="/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin" TMPDIR="$RUNNER_TEMP" \
+            CONDUCTOR_ACCOUNTS_ROOT="$CONDUCTOR_ACCOUNTS_ROOT" \
+            "$DEV/Contents/MacOS/$EXECUTABLE" > "$RUNNER_TEMP/hats-electron-launch.log" 2>&1 &
+          APP_PID=$!
+          trap 'kill -TERM "$APP_PID" 2>/dev/null || true; wait "$APP_PID" 2>/dev/null || true' EXIT
+          for n in $(seq 1 90); do
+            if test -f "$MARKER"; then
+              break
+            fi
+            kill -0 "$APP_PID" || { echo "Electron exited before the renderer probe completed"; exit 1; }
+            sleep 1
+          done
+          test "$(cat "$MARKER")" = hats-electron-smoke-ok
+          kill -TERM "$APP_PID" 2>/dev/null || true
+          wait "$APP_PID" 2>/dev/null || true
+          trap - EXIT
+          "$HATS" revert --app "$DEV"
+          "$HATS" patch --app "$DEV"
+          "$HATS" verify --app "$DEV"
+          echo "Electron renderer, account menu and native bridge passed"

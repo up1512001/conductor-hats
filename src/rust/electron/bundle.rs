@@ -33,7 +33,13 @@ impl Drop for Stage {
 }
 
 fn copy(src: &Path, dst: &Path) -> Result<(), String> {
-    if !Command::new("ditto").arg(src).arg(dst).status().map_err(|e| e.to_string())?.success() {
+    if !Command::new("ditto")
+        .arg(src)
+        .arg(dst)
+        .status()
+        .map_err(|e| e.to_string())?
+        .success()
+    {
         return Err("copying the Electron bundle failed".into());
     }
     Ok(())
@@ -45,11 +51,17 @@ pub fn ensure_stopped(app: &Path) -> Result<(), String> {
     }
     let root = app.canonicalize().map_err(|e| e.to_string())?;
     let prefix = format!("{}/Contents/", root.display());
-    let out = Command::new("ps").args(["-ax", "-o", "comm="]).output().map_err(|e| e.to_string())?;
+    let out = Command::new("ps")
+        .args(["-ax", "-o", "comm="])
+        .output()
+        .map_err(|e| e.to_string())?;
     if !out.status.success() {
         return Err("cannot verify that the Electron copy is stopped".into());
     }
-    if String::from_utf8_lossy(&out.stdout).lines().any(|line| line.trim_start().starts_with(&prefix)) {
+    if String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .any(|line| line.trim_start().starts_with(&prefix))
+    {
         return Err("quit the Electron development copy before changing it".into());
     }
     Ok(())
@@ -73,7 +85,10 @@ fn swap(stage: &Stage, staged: &Path, dst: &Path) -> Result<(), String> {
     Ok(())
 }
 
-pub fn transaction(app: &Path, change: impl FnOnce(&Path) -> Result<(), String>) -> Result<(), String> {
+pub fn transaction(
+    app: &Path,
+    change: impl FnOnce(&Path) -> Result<(), String>,
+) -> Result<(), String> {
     let stage = Stage::new(app)?;
     let staged = stage.0.join("Conductor Dev.app");
     copy(app, &staged)?;
@@ -87,15 +102,32 @@ pub fn build(opts: &devapp::Options) -> Result<(), String> {
         return Err("Electron source must be the original production Conductor".into());
     }
     if opts.id != crate::DEV_ID && opts.id != identity::COPY_ID {
-        return Err(format!("Electron copies use the supported identifier {}", identity::COPY_ID));
+        return Err(format!(
+            "Electron copies use the supported identifier {}",
+            identity::COPY_ID
+        ));
     }
-    if opts.dst.is_symlink() || opts.dst == src ||
-        opts.dst.canonicalize().is_ok_and(|p| p.starts_with(&src) || src.starts_with(&p)) ||
-        opts.dst.parent().and_then(|p| p.canonicalize().ok()).is_some_and(|p| p.starts_with(&src)) {
+    if opts.dst.is_symlink()
+        || opts.dst == src
+        || opts
+            .dst
+            .canonicalize()
+            .is_ok_and(|p| p.starts_with(&src) || src.starts_with(&p))
+        || opts
+            .dst
+            .parent()
+            .and_then(|p| p.canonicalize().ok())
+            .is_some_and(|p| p.starts_with(&src))
+    {
         return Err("refusing to copy Conductor onto itself or a symlink".into());
     }
-    if opts.dst.exists() && (!opts.force ||
-        !matches!(devapp::bundle_id(&opts.dst).as_deref(), Some(crate::DEV_ID | identity::COPY_ID))) {
+    if opts.dst.exists()
+        && (!opts.force
+            || !matches!(
+                devapp::bundle_id(&opts.dst).as_deref(),
+                Some(crate::DEV_ID | identity::COPY_ID)
+            ))
+    {
         return Err("destination exists; --force may replace only a non-production copy".into());
     }
     ensure_stopped(&opts.dst)?;
@@ -116,8 +148,14 @@ pub fn build(opts: &devapp::Options) -> Result<(), String> {
         let helper = entry.map_err(|e| e.to_string())?.path();
         if helper.extension().is_some_and(|s| s == "app") {
             let id = devapp::bundle_id(&helper).ok_or("missing Electron helper identifier")?;
-            let suffix = id.strip_prefix("com.conductor.app.").ok_or("unknown helper identifier")?;
-            devapp::plist_set(&helper.join("Contents/Info.plist"), "CFBundleIdentifier", &format!("{}.{suffix}", identity::COPY_ID))?;
+            let suffix = id
+                .strip_prefix("com.conductor.app.")
+                .ok_or("unknown helper identifier")?;
+            devapp::plist_set(
+                &helper.join("Contents/Info.plist"),
+                "CFBundleIdentifier",
+                &format!("{}.{suffix}", identity::COPY_ID),
+            )?;
         }
     }
     save(&staged, &archive)?;

@@ -137,6 +137,8 @@ fn the_built_panel_carries_the_behaviour() {
     let dist = bundle();
     for needle in [
         "__conductorHats",
+        "__CONDUCTOR_DESKTOP_INTERNALS__",
+        "__TAURI_INTERNALS__",
         ".cma-panel{position:fixed",
         "logout ",
         "login-code ${profile} ${agent}",

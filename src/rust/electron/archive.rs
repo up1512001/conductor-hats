@@ -48,7 +48,10 @@ fn integrity(bytes: &[u8]) -> Result<Value, String> {
     let blocks = if bytes.is_empty() {
         vec![sha256(bytes)?]
     } else {
-        bytes.chunks(BLOCK_SIZE).map(sha256).collect::<Result<Vec<_>, _>>()?
+        bytes
+            .chunks(BLOCK_SIZE)
+            .map(sha256)
+            .collect::<Result<Vec<_>, _>>()?
     };
     Ok(json!({
         "algorithm": "SHA256",
@@ -102,7 +105,10 @@ impl Archive {
         Ok(Self {
             header,
             original_header: raw.to_vec(),
-            body: bytes.get(8 + header_size..).ok_or("truncated ASAR body")?.to_vec(),
+            body: bytes
+                .get(8 + header_size..)
+                .ok_or("truncated ASAR body")?
+                .to_vec(),
         })
     }
 
@@ -112,15 +118,24 @@ impl Archive {
 
     pub fn bytes(&self, key: &str) -> Result<&[u8], String> {
         let item = file(&self.header, key).ok_or_else(|| format!("no ASAR entry {key}"))?;
-        if item.get("unpacked").and_then(Value::as_bool) == Some(true) || item.get("link").is_some() {
+        if item.get("unpacked").and_then(Value::as_bool) == Some(true) || item.get("link").is_some()
+        {
             return Err(format!("ASAR entry {key} is not a packed file"));
         }
-        let offset = item.get("offset").and_then(Value::as_str)
-            .and_then(|s| s.parse::<usize>().ok()).ok_or("invalid ASAR offset")?;
-        let size = item.get("size").and_then(Value::as_u64)
-            .and_then(|n| usize::try_from(n).ok()).ok_or("invalid ASAR file size")?;
+        let offset = item
+            .get("offset")
+            .and_then(Value::as_str)
+            .and_then(|s| s.parse::<usize>().ok())
+            .ok_or("invalid ASAR offset")?;
+        let size = item
+            .get("size")
+            .and_then(Value::as_u64)
+            .and_then(|n| usize::try_from(n).ok())
+            .ok_or("invalid ASAR file size")?;
         let end = offset.checked_add(size).ok_or("ASAR offset overflow")?;
-        self.body.get(offset..end).ok_or_else(|| format!("ASAR entry {key} is outside archive"))
+        self.body
+            .get(offset..end)
+            .ok_or_else(|| format!("ASAR entry {key} is outside archive"))
     }
 
     pub fn text(&self, key: &str) -> Result<String, String> {
@@ -153,7 +168,9 @@ impl Archive {
         if file(&self.header, key).is_some() {
             return Err(format!("ASAR already contains {key}"));
         }
-        let (dir, name) = key.rsplit_once('/').ok_or("expected a directory and file name")?;
+        let (dir, name) = key
+            .rsplit_once('/')
+            .ok_or("expected a directory and file name")?;
         if name.is_empty() || name == "." || name == ".." || file(&self.header, dir).is_none() {
             return Err("invalid ASAR insertion path".into());
         }
@@ -162,11 +179,14 @@ impl Archive {
             .and_then(|entry| entry.get_mut("files"))
             .and_then(Value::as_object_mut)
             .ok_or("missing ASAR directory")?;
-        item.insert(name.to_string(), json!({
-            "size": bytes.len(),
-            "offset": self.body.len().to_string(),
-            "integrity": hash,
-        }));
+        item.insert(
+            name.to_string(),
+            json!({
+                "size": bytes.len(),
+                "offset": self.body.len().to_string(),
+                "integrity": hash,
+            }),
+        );
         self.body.extend_from_slice(bytes);
         Ok(())
     }
@@ -175,7 +195,11 @@ impl Archive {
         fn walk(item: &Value, prefix: &str, out: &mut Vec<String>) {
             if let Some(files) = item.get("files").and_then(Value::as_object) {
                 for (name, child) in files {
-                    let key = if prefix.is_empty() { name.clone() } else { format!("{prefix}/{name}") };
+                    let key = if prefix.is_empty() {
+                        name.clone()
+                    } else {
+                        format!("{prefix}/{name}")
+                    };
                     walk(child, &key, out);
                 }
             } else {
@@ -215,7 +239,11 @@ mod tests {
             "a": {"size": 7, "offset": "0", "integrity": integrity(b"oldfile").unwrap()},
             "b": {"size": 9, "offset": "7", "integrity": integrity(b"untouched").unwrap()}
         }});
-        let mut archive = Archive { header, original_header: Vec::new(), body: original.to_vec() };
+        let mut archive = Archive {
+            header,
+            original_header: Vec::new(),
+            body: original.to_vec(),
+        };
         archive.replace("a", b"new panel").unwrap();
         let (bytes, hash) = archive.encode().unwrap();
         let read = Archive::decode(&bytes).unwrap();
@@ -225,6 +253,29 @@ mod tests {
         read.verify("a").unwrap();
         read.verify("b").unwrap();
         assert!(read.bytes("../a").is_err());
+    }
+
+    #[test]
+    fn inserts_files_and_rejects_corrupted_integrity() {
+        let header = json!({"files": {"frontend": {"files": {
+            "entry.js": {"size": 3, "offset": "0", "integrity": integrity(b"old").unwrap()}
+        }}}});
+        let mut archive = Archive {
+            header,
+            original_header: Vec::new(),
+            body: b"old".to_vec(),
+        };
+        archive.insert("frontend/hats-panel.js", b"new").unwrap();
+        assert!(archive.insert("frontend/hats-panel.js", b"other").is_err());
+        assert!(archive.insert("frontend/../escape.js", b"x").is_err());
+        let (mut bytes, _) = archive.encode().unwrap();
+        let read = Archive::decode(&bytes).unwrap();
+        read.verify("frontend/hats-panel.js").unwrap();
+        assert_eq!(read.bytes("frontend/entry.js").unwrap(), b"old");
+        *bytes.last_mut().unwrap() = b'x';
+        let corrupted = Archive::decode(&bytes).unwrap();
+        assert!(corrupted.verify("frontend/hats-panel.js").is_err());
+        corrupted.verify("frontend/entry.js").unwrap();
     }
 
     #[test]

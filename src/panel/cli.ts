@@ -3,7 +3,7 @@
  * which the webview can invoke without the invoke key.
  */
 
-const CLI = "$HOME/.conductor-accounts/bin/hats";
+const CLI = '"${CONDUCTOR_ACCOUNTS_ROOT:-$HOME/.conductor-accounts}/bin/hats"';
 
 export interface DesktopInternals {
   invoke?: (

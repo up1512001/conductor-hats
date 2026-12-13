@@ -25,7 +25,8 @@ pub fn patch_scripts(args: &Args) -> Result<(), String> {
             return Err("Electron diagnostics can only edit renderer JavaScript".into());
         }
         let original = archive.text(&key)?;
-        let script = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let script =
+            std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
         let next = if *prepend {
             format!("{script}\n;\n{original}")
         } else {
@@ -33,7 +34,11 @@ pub fn patch_scripts(args: &Args) -> Result<(), String> {
         };
         archive.replace(&key, next.as_bytes())?;
     }
-    archive.replace(HTML, html.replace("</head>", &format!("{MARKER}\n</head>")).as_bytes())?;
+    archive.replace(
+        HTML,
+        html.replace("</head>", &format!("{MARKER}\n</head>"))
+            .as_bytes(),
+    )?;
     bundle::transaction(app, |staged: &Path| {
         save(staged, &archive)?;
         sign::resign_electron_outer(staged)

@@ -18,7 +18,9 @@ fn label(path: &Path) -> String {
         .unwrap_or("")
     {
         "com.conductor.app" => "Conductor".into(),
-        "com.conductor.dev" | "com.conductor.dep" => "Conductor Dev".into(),
+        "com.conductor.dev" | "com.conductor.dep" | "com.conductor.app.hats" => {
+            "Conductor Dev".into()
+        }
         _ => "Conductor (local)".into(),
     }
 }

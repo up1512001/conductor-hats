@@ -64,8 +64,8 @@ mod wiring;
 
 use std::path::{Path, PathBuf};
 
-use app_patch::{cmd_patch, cmd_revert};
 pub(crate) use app_patch::cmd_patch_app;
+use app_patch::{cmd_patch, cmd_revert};
 use args::parse;
 
 const REAL_APP: &str = "/Applications/Conductor.app";

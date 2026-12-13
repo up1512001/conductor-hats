@@ -5,10 +5,14 @@ pub const MARKER: &str = "__hatsElectronCopyIdentity";
 
 pub fn rewrite(main: &str) -> Result<String, String> {
     let anchor = "var identity = resolveIdentity();";
-    if main.contains(MARKER) || main.matches(anchor).count() != 1 ||
-        !main.contains("CONDUCTOR_APP_IDENTIFIER: identity.identifier") ||
-        !main.contains("identifier: identity.identifier, resourceDir") {
-        return Err("unrecognized Electron identity layout; refusing to create an unsafe copy".into());
+    if main.contains(MARKER)
+        || main.matches(anchor).count() != 1
+        || !main.contains("CONDUCTOR_APP_IDENTIFIER: identity.identifier")
+        || !main.contains("identifier: identity.identifier, resourceDir")
+    {
+        return Err(
+            "unrecognized Electron identity layout; refusing to create an unsafe copy".into(),
+        );
     }
     let code = format!(
         "{anchor}\nconst {MARKER} = true;\nidentity.identifier = {COPY_ID:?};\nidentity.productName = \"Conductor Dev\";\nidentity.deepLinkScheme = \"conductor-dev\";\nidentity.updaterEndpoint = \"https://updates.invalid/hats-copy\";\n"
