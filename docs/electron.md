@@ -76,6 +76,9 @@ Conductor database. Use it as a reference when reopening repositories through
 the normal app UI with fresh checkout paths. This does not automatically
 restore workspaces or settings and is not equivalent to live shared access.
 Existing Hats profiles and routes remain in `~/.conductor-accounts`.
+The isolated Electron copy keeps composer choices and session pins separate
+from the stock/legacy namespace. The original records are retained. Native
+agent resolution and process discovery respect the selected data source.
 Do not enable a remote debugger or disable its sandbox.
 
 Hats recalculates hashes for edited ASAR files and the archive header,

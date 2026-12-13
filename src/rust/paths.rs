@@ -21,8 +21,15 @@ pub fn routes_file() -> PathBuf {
     accounts_root().join("routes")
 }
 
+/// The isolated Electron copy owns separate session IDs, even if a vendor
+/// sync operation happens to expose the same UUID in the stock database.
 pub fn session_dir() -> PathBuf {
-    accounts_root().join("sessions")
+    let name = if crate::electron::isolated_scope() {
+        "sessions-electron"
+    } else {
+        "sessions"
+    };
+    accounts_root().join(name)
 }
 
 pub fn profile_dir(agent: &str, profile: &str) -> PathBuf {

@@ -15,9 +15,9 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use crate::{devapp, patch};
+use crate::devapp;
 
-const LEAKED: [&str; 7] = [
+const LEAKED: [&str; 19] = [
     "CONDUCTOR_ACCOUNTS_ROUTING",
     "CONDUCTOR_ACCOUNTS_DEPTH",
     "CONDUCTOR_WORKSPACE_PATH",
@@ -25,6 +25,18 @@ const LEAKED: [&str; 7] = [
     "CONDUCTOR_ACCOUNT",
     "CLAUDE_CONFIG_DIR",
     "CODEX_HOME",
+    "CONDUCTOR_APP_IDENTIFIER",
+    "CONDUCTOR_APP_DATA_DIR",
+    "CONDUCTOR_APP_CONFIG_DIR",
+    "CONDUCTOR_APP_LOG_DIR",
+    "CONDUCTOR_APP_VERSION",
+    "CONDUCTOR_APP_ORIGIN",
+    "CONDUCTOR_RESOURCE_DIR",
+    "CONDUCTOR_UPDATER_ENDPOINT",
+    "CONDUCTOR_APP_LOCALE",
+    "CONDUCTOR_KNOWN_LOG_STRINGS_PATH",
+    "CONDUCTOR_AGENT_BIN_DIR",
+    "CONDUCTOR_DB",
 ];
 
 pub struct Options {
@@ -66,12 +78,6 @@ pub fn run(opts: &Options) -> Result<(), String> {
 
     let electron_rebuild = opts.rebuild && crate::electron::is_app(&opts.src);
     if opts.rebuild {
-        if !electron_rebuild {
-            println!("==> Dropping the stale UI backup");
-            let backup = patch::backup_path(&opts.app);
-            let _ = std::fs::remove_file(&backup);
-        }
-
         println!("==> Rebuilding the copy from the current Conductor");
         let copy = devapp::Options {
             src: opts.src.clone(),
@@ -98,8 +104,11 @@ pub fn run(opts: &Options) -> Result<(), String> {
             cmd.env_remove(key);
         }
         cmd.arg("-a").arg(&opts.app);
-        let ok = cmd.status().map(|s| s.success()).unwrap_or(false);
-        println!("    {}", if ok { "launched" } else { "launch failed" });
+        let status = cmd.status().map_err(|e| format!("relaunch: {e}"))?;
+        if !status.success() {
+            return Err("verified copy was rebuilt but macOS could not relaunch it".into());
+        }
+        println!("    launched");
     } else {
         println!("==> Not relaunching");
         println!("    Scrub the environment when you do, or agents get exit code 70:");
@@ -128,7 +137,8 @@ fn scrubbed_launch(app: &Path) -> String {
         .map(|key| format!("-u {key}"))
         .collect::<Vec<String>>()
         .join(" ");
-    format!("env {scrub} open -a '{}'", app.display())
+    let quoted = app.to_string_lossy().replace('\'', "'\\''");
+    format!("env {scrub} open -a '{quoted}'")
 }
 
 /// Quits the copy, and nothing else.

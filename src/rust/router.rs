@@ -97,6 +97,12 @@ pub fn run(agent: &str, args: Vec<String>) -> ! {
 /// Last resort, so a failure to locate the agent still tries the obvious place
 /// rather than exiting with nothing attempted.
 fn fallback_binary(agent: &str) -> PathBuf {
+    if let Some(dir) = crate::electron::copy_database()
+        .as_deref()
+        .and_then(std::path::Path::parent)
+    {
+        return dir.join("bin").join(agent);
+    }
     paths::home()
         .join("Library/Application Support/com.conductor.app/bin")
         .join(agent)

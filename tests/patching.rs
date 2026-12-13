@@ -171,7 +171,7 @@ fn repatch_refuses_to_rebuild_the_real_application_onto_itself() {
 fn the_no_launch_hint_scrubs_everything_the_relaunch_does() {
     let body = std::fs::read_to_string(common::repo().join("src/rust/repatch.rs")).unwrap();
     let leaked = body
-        .split("const LEAKED: [&str; 7] = [")
+        .split("const LEAKED: [&str; 19] = [")
         .nth(1)
         .and_then(|rest| rest.split("];").next())
         .expect("the leaked list");
@@ -180,7 +180,10 @@ fn the_no_launch_hint_scrubs_everything_the_relaunch_does() {
         .filter_map(|line| line.trim().strip_prefix('"'))
         .filter_map(|line| line.split('"').next())
         .collect();
-    assert_eq!(names.len(), 7, "the leaked list changed shape: {names:?}");
+    assert_eq!(names.len(), 19, "the leaked list changed shape: {names:?}");
+    assert!(names.contains(&"CONDUCTOR_APP_IDENTIFIER"));
+    assert!(names.contains(&"CONDUCTOR_APP_DATA_DIR"));
+    assert!(names.contains(&"CONDUCTOR_DB"));
     assert!(names.contains(&"CODEX_HOME"));
     assert!(names.contains(&"CLAUDE_CONFIG_DIR"));
     assert!(

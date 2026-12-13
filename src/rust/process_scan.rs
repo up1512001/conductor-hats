@@ -59,10 +59,8 @@ fn parse(agent: &str, line: &str) -> Option<Running> {
     if value(rest, &fields, "CONDUCTOR_ACCOUNTS_ROUTING")? != agent {
         return None;
     }
-    if let Ok(want) = std::env::var("CONDUCTOR_APP_IDENTIFIER") {
-        if want == "com.conductor.app.hats"
-            && value(rest, &fields, "CONDUCTOR_APP_IDENTIFIER") != Some(want.as_str())
-        {
+    if let Some(want) = crate::electron::scoped_identifier() {
+        if value(rest, &fields, "CONDUCTOR_APP_IDENTIFIER") != Some(want) {
             return None;
         }
     }

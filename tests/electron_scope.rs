@@ -67,3 +67,42 @@ fn electron_queue_cannot_adopt_another_copys_pairing() {
         "null"
     );
 }
+
+#[test]
+fn stock_scope_and_isolated_scope_never_share_session_pins_or_pending_choices() {
+    let s = Sandbox::new();
+    let prod = database(&s, "com.conductor.app", "production");
+    let dev = database(&s, "com.conductor.app.hats", "development");
+    let stock = [("CONDUCTOR_APP_IDENTIFIER", "com.conductor.app")];
+    let isolated = [("CONDUCTOR_APP_IDENTIFIER", "com.conductor.app.hats")];
+
+    s.hats_env(&["workspaces"], &stock)
+        .ok()
+        .says("production")
+        .silent_about("development");
+    let conflict = [stock[0], ("CONDUCTOR_DB", dev.to_str().unwrap())];
+    s.hats_env(&["workspaces"], &conflict)
+        .ok()
+        .silent_about("production")
+        .silent_about("development");
+
+    s.profile("claude", "personal");
+    s.profile("claude", "work");
+    s.hats_env(&["next", "personal", "claude"], &stock).ok();
+    s.hats_env(&["next", "work", "claude"], &isolated).ok();
+    assert!(s.read("accounts/next-claude").starts_with("personal\n"));
+    assert!(s.read("accounts/next-electron-claude").starts_with("work\n"));
+
+    s.hats_env(&["pin", "personal", "claude", "same-chat"], &stock).ok();
+    s.hats_env(&["pin", "work", "claude", "same-chat"], &isolated).ok();
+    assert_eq!(s.read("accounts/sessions/claude/same-chat").trim(), "personal");
+    assert_eq!(s.read("accounts/sessions-electron/claude/same-chat").trim(), "work");
+    s.hats_env(&["sessions"], &[("CONDUCTOR_DB", dev.to_str().unwrap())])
+        .ok()
+        .says("work")
+        .silent_about("personal");
+    s.hats_env(&["sessions"], &[("CONDUCTOR_DB", prod.to_str().unwrap())])
+        .ok()
+        .says("personal")
+        .silent_about("work");
+}

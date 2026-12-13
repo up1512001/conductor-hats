@@ -119,6 +119,9 @@ pub fn agent_binary(agent: &str) -> Option<PathBuf> {
             return Some(bundled);
         }
     }
+    if let Some(db) = crate::electron::copy_database() {
+        return db.parent().and_then(|dir| managed_agent(dir, agent)).or_else(|| which(agent));
+    }
     let support = paths::home().join("Library/Application Support");
     let app_dir = std::env::var_os("CONDUCTOR_APP_DATA_DIR").map(PathBuf::from);
     for dir in [

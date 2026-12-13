@@ -81,3 +81,20 @@ fn outside_electron_the_managed_production_agent_is_available() {
     assert!(run.status.success());
     assert_eq!(String::from_utf8_lossy(&run.stdout).trim(), "managed-agent");
 }
+
+#[test]
+fn scoped_electron_agent_does_not_take_a_different_copy_managed_binary() {
+    let s = Sandbox::new();
+    let prod = s.path("Library/Application Support/com.conductor.app/bin/claude");
+    stub(&prod, "production-agent");
+    let run = s
+        .router("claude", "ws-a")
+        .env_remove("CONDUCTOR_ACCOUNTS_CLAUDE_BIN")
+        .env_remove("CONDUCTOR_AGENT_BIN_DIR")
+        .env("CONDUCTOR_APP_IDENTIFIER", "com.conductor.app.hats")
+        .env("PATH", "/usr/bin:/bin")
+        .output()
+        .unwrap();
+    assert!(!String::from_utf8_lossy(&run.stdout).contains("production-agent"));
+    assert_eq!(run.status.code(), Some(127));
+}
