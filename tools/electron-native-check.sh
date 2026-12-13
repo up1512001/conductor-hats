@@ -10,6 +10,13 @@ HATS_BIN="$HOME/.conductor-accounts/bin"
 # queries that back workspace targeting, chat routing and mobile transcripts.
 test -f "$DATA/settings-cache.json"
 test -f "$DB"
+# Schema metadata only, never rows or account information.
+sqlite3 -readonly -header "$DB" "SELECT name FROM sqlite_schema WHERE type='table' ORDER BY name;"
+for table in workspaces sessions repos repositories session_messages messages; do
+  printf '\nSchema: %s\n' "$table"
+  sqlite3 -readonly -header "$DB" "PRAGMA table_info($table);"
+  sqlite3 -readonly -header "$DB" "PRAGMA foreign_key_list($table);"
+done
 sqlite3 -readonly "$DB" '
 SELECT w.id, w.directory_name, w.workspace_path, w.repository_id,
        w.workspace_name, w.branch, w.created_at, w.active_session_id, w.state,

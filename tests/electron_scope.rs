@@ -14,11 +14,7 @@ fn database(s: &Sandbox, bundle: &str, workspace: &str) -> PathBuf {
         "create table workspaces (id text, workspace_path text, state text); \
          insert into workspaces values ('same-id', '/tmp/{workspace}', 'ready');"
     );
-    let out = Command::new("sqlite3")
-        .arg(&db)
-        .arg(sql)
-        .output()
-        .unwrap();
+    let out = Command::new("sqlite3").arg(&db).arg(sql).output().unwrap();
     assert!(out.status.success());
     db
 }
