@@ -152,7 +152,6 @@ fn stock_and_copy_contend_for_the_same_lock() {
     );
 }
 
-
 /// A native server must actually hold the stock SQLite file open. Observing the
 /// file's existence alone is insufficient when an existing profile is reused.
 fn owns_database(app: &Path, db: &Path) -> bool {
@@ -178,7 +177,10 @@ fn owns_database(app: &Path, db: &Path) -> bool {
 fn wait_for_database(app: &Path, db: &Path, process: &mut Running) {
     let deadline = Instant::now() + Duration::from_secs(120);
     while !owns_database(app, db) {
-        assert!(process.0.try_wait().unwrap().is_none(), "leader exited before opening stock data");
+        assert!(
+            process.0.try_wait().unwrap().is_none(),
+            "leader exited before opening stock data"
+        );
         assert!(Instant::now() < deadline, "leader never opened stock data");
         std::thread::sleep(Duration::from_millis(250));
     }
@@ -188,24 +190,50 @@ fn stop_and_wait(app: &Path, db: &Path, process: Running) {
     drop(process);
     let deadline = Instant::now() + Duration::from_secs(30);
     while owns_database(app, db) {
-        assert!(Instant::now() < deadline, "native server retained the database after quit");
+        assert!(
+            Instant::now() < deadline,
+            "native server retained the database after quit"
+        );
         std::thread::sleep(Duration::from_millis(250));
     }
 }
 
+fn diagnostics(home: &Path, label: &str) {
+    let log = std::fs::read_to_string(home.join(format!("{label}.log"))).unwrap_or_default();
+    for line in log.lines().filter(|line| {
+        line.contains("[hats-shared]")
+            || line.contains("TypeError:")
+            || line.contains("ReferenceError:")
+            || line.contains("SyntaxError:")
+            || line.contains("Error occurred in handler")
+            || line.contains("A JavaScript error occurred")
+    }) {
+        println!("{label}: {}", line.chars().take(300).collect::<String>());
+    }
+}
+
 fn rejected(leader: &Path, other: &Path, db: &Path, home: &Path, label: &str) {
+    println!("Shared native data: starting {label}");
     let mut challenger = spawn(other, home, label);
     let deadline = Instant::now() + Duration::from_secs(30);
     let status = loop {
-        assert!(!owns_database(other, db), "second native server opened the stock database");
+        assert!(
+            !owns_database(other, db),
+            "second native server opened the stock database"
+        );
         if let Some(status) = challenger.0.try_wait().unwrap() {
             break status;
         }
-        assert!(Instant::now() < deadline, "challenger failed to quit");
+        if Instant::now() >= deadline {
+            diagnostics(home, label);
+            panic!("{label}: challenger failed to quit");
+        }
         std::thread::sleep(Duration::from_millis(250));
     };
-    assert!(status.success(), "challenger crashed");
-    assert!(owns_database(leader, db), "leader lost its database");
+    diagnostics(home, label);
+    assert!(status.success(), "{label}: challenger crashed: {status}");
+    assert!(owns_database(leader, db), "{label}: leader lost its database");
+    println!("Shared native data: {label} refused");
 }
 
 fn sql(db: &Path, statement: &str, read_only: bool) -> String {
@@ -214,7 +242,11 @@ fn sql(db: &Path, statement: &str, read_only: bool) -> String {
         command.arg("-readonly");
     }
     let result = command.arg(db).arg(statement).output().unwrap();
-    assert!(result.status.success(), "disposable database query failed: {}", String::from_utf8_lossy(&result.stderr));
+    assert!(
+        result.status.success(),
+        "disposable database query failed: {}",
+        String::from_utf8_lossy(&result.stderr)
+    );
     String::from_utf8(result.stdout).unwrap().trim().to_string()
 }
 
@@ -223,7 +255,9 @@ fn sql(db: &Path, statement: &str, read_only: bool) -> String {
 fn shared_native_data_round_trip() {
     assert_eq!(std::env::var("GITHUB_ACTIONS").as_deref(), Ok("true"));
     assert_eq!(std::env::consts::ARCH, "aarch64");
-    let stock = PathBuf::from(std::env::var_os("HATS_LOCK_REFERENCE").unwrap()).canonicalize().unwrap();
+    let stock = PathBuf::from(std::env::var_os("HATS_LOCK_REFERENCE").unwrap())
+        .canonicalize()
+        .unwrap();
     let root = PathBuf::from(std::env::var_os("RUNNER_TEMP").unwrap())
         .join(format!("hats-shared-native-{}", std::process::id()));
     std::fs::create_dir(&root).unwrap();
@@ -235,7 +269,8 @@ fn shared_native_data_round_trip() {
         dst: copy.clone(),
         id: crate::DEV_ID.into(),
         force: false,
-    }).unwrap();
+    })
+    .unwrap();
     let mut archive = open_checked(&copy).unwrap();
     let main = shared_layout::rewrite(&archive.text(MAIN).unwrap(), &stock).unwrap();
     archive.replace(MAIN, main.as_bytes()).unwrap();
@@ -246,7 +281,12 @@ fn shared_native_data_round_trip() {
     let mut original = spawn(&stock, &home, "original-seed");
     wait_for_database(&stock, &db, &mut original);
     let deadline = Instant::now() + Duration::from_secs(90);
-    while sql(&db, "select count(*) from sqlite_schema where name='workspaces'", true) != "1" {
+    while sql(
+        &db,
+        "select count(*) from sqlite_schema where name='workspaces'",
+        true,
+    ) != "1"
+    {
         assert!(Instant::now() < deadline, "stock schema never initialized");
         std::thread::sleep(Duration::from_millis(250));
     }
@@ -261,7 +301,9 @@ fn shared_native_data_round_trip() {
          values('{id}', 'hats-existing-workspace', 'Existing workspace', '{path}', 'archived')"
     );
     sql(&db, &seed, false);
-    let count = format!("select count(*) from workspaces where local_id='{id}' and workspace_path='{path}'");
+    let count = format!(
+        "select count(*) from workspaces where local_id='{id}' and workspace_path='{path}'"
+    );
     assert_eq!(sql(&db, &count, true), "1");
 
     let mut original = spawn(&stock, &home, "original-first");
@@ -269,8 +311,10 @@ fn shared_native_data_round_trip() {
     rejected(&stock, &copy, &db, &home, "copy-rejected");
     stop_and_wait(&stock, &db, original);
 
+    println!("Shared native data: starting shared-first");
     let mut shared = spawn(&copy, &home, "shared-first");
     wait_for_database(&copy, &db, &mut shared);
+    diagnostics(&home, "shared-first");
     assert_eq!(sql(&db, &count, true), "1");
     assert!(!database(&home, super::identity::COPY_ID).exists());
     rejected(&copy, &stock, &db, &home, "original-rejected");

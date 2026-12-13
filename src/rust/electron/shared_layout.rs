@@ -9,10 +9,12 @@ use std::path::Path;
 
 use super::archive::sha256;
 
-const PATHS: &str = "var paths = resolveAppPaths({ identifier: identity.identifier, resourceDir });";
+const PATHS: &str =
+    "var paths = resolveAppPaths({ identifier: identity.identifier, resourceDir });";
 const MKDIR: &str = "__hatsCopyFs.mkdirSync(paths.appData, { recursive: true, mode: 0o700 });";
 const USER_DATA: &str = ".setPath(\"userData\", paths.appData);";
-const SESSION_DATA: &str = "var electronDataDir = import_node_path15.default.join(paths.appData, \"electron\");";
+const SESSION_DATA: &str =
+    "var electronDataDir = import_node_path15.default.join(paths.appData, \"electron\");";
 
 fn replace_once(source: String, before: &str, after: &str) -> Result<String, String> {
     if source.matches(before).count() != 1 {
@@ -22,14 +24,25 @@ fn replace_once(source: String, before: &str, after: &str) -> Result<String, Str
 }
 
 pub(super) fn rewrite(main: &str, stock: &Path) -> Result<String, String> {
-    if crate::devapp::plist_get(&stock.join("Contents/Info.plist"), "CFBundleShortVersionString")
-        .as_deref() != Some("0.105.0")
+    if crate::devapp::plist_get(
+        &stock.join("Contents/Info.plist"),
+        "CFBundleShortVersionString",
+    )
+    .as_deref()
+        != Some("0.105.0")
     {
         return Err("shared-data candidate supports only the pinned 0.105.0 layout".into());
     }
     let resources = stock.join("Contents/Resources");
     let asar = sha256(&std::fs::read(resources.join("app.asar")).map_err(|e| e.to_string())?)?;
-    let native = sha256(&std::fs::read(resources.join("conductor-native-server")).map_err(|e| e.to_string())?)?;
+    let native = sha256(
+        &std::fs::read(resources.join("conductor-native-server")).map_err(|e| e.to_string())?,
+    )?;
+    if asar != "4c77bdf80cf70cebcd5e2331fceb8e4672fdc13e4405bae28fa4fc09bb22208b"
+        || native != "2966b389a4fc1e396da677082cf196cdd42008e724fe896fe25dd11269b2687e"
+    {
+        return Err("shared-data candidate requires the exact tested ARM64 release".into());
+    }
     println!("Shared source fingerprints: ASAR={asar}, native={native}");
     let resources = serde_json::to_string(&resources).map_err(|e| e.to_string())?;
     let setup = r#"
@@ -40,18 +53,28 @@ const __hatsStockResources = __STOCK_RESOURCES__;
 const __hatsSharedHash = name => __hatsSharedCrypto.createHash("sha256").update(
   __hatsSharedFs.readFileSync(__hatsSharedPath.join(__hatsStockResources, name))
 ).digest("hex");
-if (__hatsSharedHash("app.asar") !== "__ASAR_HASH__" ||
-    __hatsSharedHash("conductor-native-server") !== "__NATIVE_HASH__") {
-  throw new Error("Stock Conductor changed; rebuild the shared copy before launching");
-}
 const __hatsPrivatePaths = resolveAppPaths({ identifier: identity.identifier, resourceDir });
 var paths = resolveAppPaths({ identifier: "com.conductor.app", resourceDir });
-if (paths.appData !== paths.appConfig ||
-    !__hatsSharedFs.lstatSync(paths.appData).isDirectory() ||
-    __hatsSharedFs.lstatSync(paths.appData).isSymbolicLink()) {
-  throw new Error("Stock data directory is missing or not a real directory");
+function __hatsSharedExit(code, reason) {
+  console.error("[hats-shared] " + reason);
+  import_electron25.app.exit(code);
+  process.exit(code);
 }
-paths.appLog = __hatsPrivatePaths.appLog;
+try {
+  if (__hatsSharedHash("app.asar") !== "__ASAR_HASH__" ||
+      __hatsSharedHash("conductor-native-server") !== "__NATIVE_HASH__") {
+    __hatsSharedExit(1, "stock-fingerprint-mismatch");
+  }
+  if (paths.appData !== paths.appConfig ||
+      !__hatsSharedFs.lstatSync(paths.appData).isDirectory() ||
+      __hatsSharedFs.lstatSync(paths.appData).isSymbolicLink()) {
+    __hatsSharedExit(1, "unsafe-stock-directory");
+  }
+  paths.appLog = __hatsPrivatePaths.appLog;
+  console.info("[hats-shared] preflight-ok");
+} catch (error) {
+  __hatsSharedExit(1, "preflight-failed:" + (error?.code || error?.name || "unknown"));
+}
 "#;
     let setup = setup
         .replace("__STOCK_RESOURCES__", &resources)
@@ -63,10 +86,17 @@ paths.appLog = __hatsPrivatePaths.appLog;
         MKDIR,
         "__hatsCopyFs.mkdirSync(__hatsPrivatePaths.appData, { recursive: true, mode: 0o700 });",
     )?;
+    /* Acquire once, using the vendor's exact app instance. The original startup
+     * branch checks the result rather than attempting a second acquisition. */
+    let main = replace_once(
+        main,
+        ".requestSingleInstanceLock()",
+        ".hasSingleInstanceLock()",
+    )?;
     let main = replace_once(
         main,
         USER_DATA,
-        ".setPath(\"userData\", paths.appData);\nif (!require(\"electron\").app.requestSingleInstanceLock()) process.exit(0);",
+        ".setPath(\"userData\", paths.appData);\nconsole.info(\"[hats-shared] acquiring-lock\");\nif (!import_electron25.app.requestSingleInstanceLock()) __hatsSharedExit(0, \"lock-rejected\");\nconsole.info(\"[hats-shared] lock-acquired\");",
     )?;
     replace_once(
         main,
