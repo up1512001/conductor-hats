@@ -215,6 +215,9 @@ fn unsupported_shared_mode_never_silently_creates_an_isolated_copy() {
         ])
         .failed()
         .says("live shared-data mode is not verified");
-        assert_eq!(std::fs::read_to_string(app.join("keep")).unwrap(), "original");
+        assert_eq!(
+            std::fs::read_to_string(app.join("keep")).unwrap(),
+            "original"
+        );
     }
 }

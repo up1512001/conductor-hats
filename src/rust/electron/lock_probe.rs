@@ -52,7 +52,9 @@ fn spawn(app: &Path, home: &Path, label: &str) -> Running {
 }
 
 fn database(home: &Path, id: &str) -> PathBuf {
-    home.join("Library/Application Support").join(id).join("conductor.db")
+    home.join("Library/Application Support")
+        .join(id)
+        .join("conductor.db")
 }
 
 fn exercise(leader: &Path, leader_id: &str, other: &Path, other_id: &str, home: &Path) {
@@ -60,22 +62,43 @@ fn exercise(leader: &Path, leader_id: &str, other: &Path, other_id: &str, home: 
     let mut first = spawn(leader, home, "leader");
     let deadline = Instant::now() + Duration::from_secs(90);
     while !database(home, leader_id).is_file() {
-        assert!(first.0.try_wait().unwrap().is_none(), "leader {leader_id} exited early; see {}", home.display());
-        assert!(Instant::now() < deadline, "leader {leader_id} did not initialize its database; see {}", home.display());
+        assert!(
+            first.0.try_wait().unwrap().is_none(),
+            "leader {leader_id} exited early; see {}",
+            home.display()
+        );
+        assert!(
+            Instant::now() < deadline,
+            "leader {leader_id} did not initialize its database; see {}",
+            home.display()
+        );
         std::thread::sleep(Duration::from_millis(250));
     }
     let mut second = spawn(other, home, "challenger");
     let deadline = Instant::now() + Duration::from_secs(25);
     let status = loop {
-        assert!(!database(home, other_id).exists(), "challenger {other_id} started a native database");
+        assert!(
+            !database(home, other_id).exists(),
+            "challenger {other_id} started a native database"
+        );
         if let Some(status) = second.0.try_wait().unwrap() {
             break status;
         }
-        assert!(Instant::now() < deadline, "challenger {other_id} did not exit; see {}", home.display());
+        assert!(
+            Instant::now() < deadline,
+            "challenger {other_id} did not exit; see {}",
+            home.display()
+        );
         std::thread::sleep(Duration::from_millis(250));
     };
-    assert!(status.success(), "challenger {other_id} crashed rather than exiting normally: {status}");
-    assert!(first.0.try_wait().unwrap().is_none(), "the leader exited when challenged");
+    assert!(
+        status.success(),
+        "challenger {other_id} crashed rather than exiting normally: {status}"
+    );
+    assert!(
+        first.0.try_wait().unwrap().is_none(),
+        "the leader exited when challenged"
+    );
     assert!(!database(home, other_id).exists());
     println!("Instance-lock probe: {leader_id} rejected {other_id} before native database initialization");
 }
@@ -101,12 +124,30 @@ fn stock_and_copy_contend_for_the_same_lock() {
     let mut archive = open_checked(&probe).unwrap();
     let main = archive.text(MAIN).unwrap();
     let anchor = r#".setPath("userData", paths.appData)"#;
-    assert_eq!(main.matches(anchor).count(), 1, "unknown vendor userData layout");
+    assert_eq!(
+        main.matches(anchor).count(),
+        1,
+        "unknown vendor userData layout"
+    );
     let replacement = r#".setPath("userData", require("node:path").join(require("node:path").dirname(paths.appData), "com.conductor.app"))"#;
-    archive.replace(MAIN, main.replacen(anchor, replacement, 1).as_bytes()).unwrap();
+    archive
+        .replace(MAIN, main.replacen(anchor, replacement, 1).as_bytes())
+        .unwrap();
     save(&probe, &archive).unwrap();
     sign::resign_electron_outer(&probe).unwrap();
 
-    exercise(&stock, "com.conductor.app", &probe, super::identity::COPY_ID, &root.join("stock-first"));
-    exercise(&probe, super::identity::COPY_ID, &stock, "com.conductor.app", &root.join("copy-first"));
+    exercise(
+        &stock,
+        "com.conductor.app",
+        &probe,
+        super::identity::COPY_ID,
+        &root.join("stock-first"),
+    );
+    exercise(
+        &probe,
+        super::identity::COPY_ID,
+        &stock,
+        "com.conductor.app",
+        &root.join("copy-first"),
+    );
 }

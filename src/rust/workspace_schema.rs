@@ -194,7 +194,9 @@ pub fn route_root(dir: &Path) -> Result<std::path::PathBuf, String> {
     match checkout_owner(dir) {
         CheckoutOwner::Unknown => Ok(dir.to_path_buf()),
         CheckoutOwner::Unique(root) => Ok(root),
-        CheckoutOwner::Ambiguous => Err("checkout belongs to multiple workspaces; open the intended workspace first".into()),
+        CheckoutOwner::Ambiguous => {
+            Err("checkout belongs to multiple workspaces; open the intended workspace first".into())
+        }
     }
 }
 
