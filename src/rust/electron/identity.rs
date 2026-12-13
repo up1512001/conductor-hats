@@ -5,7 +5,8 @@ pub const MARKER: &str = "__hatsElectronCopyIdentity";
 
 pub fn rewrite(main: &str) -> Result<String, String> {
     let anchor = "var identity = resolveIdentity();";
-    let paths_anchor = "var paths = resolveAppPaths({ identifier: identity.identifier, resourceDir });";
+    let paths_anchor =
+        "var paths = resolveAppPaths({ identifier: identity.identifier, resourceDir });";
     if main.contains(MARKER)
         || main.matches(anchor).count() != 1
         || !main.contains("CONDUCTOR_APP_IDENTIFIER: identity.identifier")

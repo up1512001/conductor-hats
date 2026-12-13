@@ -132,6 +132,8 @@ jobs:
           fi
           test -d "$HOME/Library/Application Support/com.conductor.app.hats"
           test ! -e "$HOME/Library/Application Support/com.conductor.app"
+          shellcheck tools/electron-native-check.sh
+          bash tools/electron-native-check.sh
           kill -TERM "$APP_PID" 2>/dev/null || true
           wait "$APP_PID" 2>/dev/null || true
           trap - EXIT

@@ -68,9 +68,8 @@ fn the_electron_copy_prefers_its_own_latest_stable_agent() {
 #[test]
 fn outside_electron_the_managed_production_agent_is_available() {
     let s = Sandbox::new();
-    let dir = s.path(
-        "Library/Application Support/com.conductor.app/agent-binaries/claude/2.1.341/claude",
-    );
+    let dir = s
+        .path("Library/Application Support/com.conductor.app/agent-binaries/claude/2.1.341/claude");
     stub(&dir, "managed-agent");
     let run = s
         .router("claude", "ws-a")
