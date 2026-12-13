@@ -39,7 +39,7 @@ pub fn adopt() -> Result<source::Source, String> {
             .ok_or("CONDUCTOR_DB does not identify a readable Conductor database")?;
         /* The Electron panel always supplies an explicit database. Unlike an
          * explicit terminal fixture, it must still respect the active pairing. */
-        if crate::electron::copy_database().is_some() && !matches(&selected) {
+        if crate::electron::native_identifier().is_some() && !matches(&selected) {
             return Err("mobile access is not paired with this Electron copy".into());
         }
         return Ok(selected);

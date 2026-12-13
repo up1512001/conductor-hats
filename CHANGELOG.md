@@ -11,8 +11,9 @@ Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## 0.7.2-beta.1
 
 **Apple Silicon beta.** Validated against Conductor 0.105.0. The isolated
-copy has its own Conductor login and database. Live shared-data mode is not
-yet supported; authenticated desktop and phone acceptance are still required.
+copy has its own Conductor login and database. Experimental shared mode uses
+the existing live data on the exact pinned release. Back up first; real
+authenticated desktop and phone acceptance are still required.
 
 - Add an Electron-specific archive patcher and native desktop bridge support,
   retaining the Tauri path for older Conductor releases.
@@ -31,8 +32,12 @@ yet supported; authenticated desktop and phone acceptance are still required.
   verified by the installer tests. Keep the latest stable release unchanged.
 
 - Add an offline local workspace metadata inventory, excluding credential
-  tables and refusing to replace an existing snapshot. Live shared access
-  remains unavailable pending credential and routing isolation verification.
+  tables and refusing to replace an existing snapshot.
+- Add opt-in shared-data copy creation, preserving the vendor-signed native
+  backend and original data identity, with a shared instance lock, offline
+  rebuild checks, strict source fingerprints and separate browser storage.
+- Preserve data mode across repatch and keep stock/shared routing state
+  separate from isolated Electron session pins and composer choices.
 
 - Separate explicit chat pins from newly recorded spawn accounts. Preserve
   ambiguous legacy pins rather than silently moving conversations.

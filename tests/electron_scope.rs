@@ -91,12 +91,22 @@ fn stock_scope_and_isolated_scope_never_share_session_pins_or_pending_choices() 
     s.hats_env(&["next", "personal", "claude"], &stock).ok();
     s.hats_env(&["next", "work", "claude"], &isolated).ok();
     assert!(s.read("accounts/next-claude").starts_with("personal\n"));
-    assert!(s.read("accounts/next-electron-claude").starts_with("work\n"));
+    assert!(s
+        .read("accounts/next-electron-claude")
+        .starts_with("work\n"));
 
-    s.hats_env(&["pin", "personal", "claude", "same-chat"], &stock).ok();
-    s.hats_env(&["pin", "work", "claude", "same-chat"], &isolated).ok();
-    assert_eq!(s.read("accounts/sessions/claude/same-chat").trim(), "personal");
-    assert_eq!(s.read("accounts/sessions-electron/claude/same-chat").trim(), "work");
+    s.hats_env(&["pin", "personal", "claude", "same-chat"], &stock)
+        .ok();
+    s.hats_env(&["pin", "work", "claude", "same-chat"], &isolated)
+        .ok();
+    assert_eq!(
+        s.read("accounts/sessions/claude/same-chat").trim(),
+        "personal"
+    );
+    assert_eq!(
+        s.read("accounts/sessions-electron/claude/same-chat").trim(),
+        "work"
+    );
     s.hats_env(&["sessions"], &[("CONDUCTOR_DB", dev.to_str().unwrap())])
         .ok()
         .says("work")

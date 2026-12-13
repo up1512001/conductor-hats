@@ -44,8 +44,9 @@ inside it. The native Hats binary uses standard macOS tools; Node and Rust are
 needed only to build from source. The Electron integration workflow targets
 Conductor 0.105.0 on Apple Silicon. The 0.7.2 beta distributes ARM64 binaries
 only; earlier stable releases are unchanged. Later Conductor releases must
-pass the archive and identity checks. The beta supports an isolated copy;
-see [the Electron notes](docs/electron.md) for remaining acceptance checks.
+pass the archive and identity checks. The beta supports isolated mode and an experimental shared-data mode on
+the exact pinned release. See [the Electron notes](docs/electron.md) for
+backup precautions, limitations and remaining acceptance checks.
 
 ## Getting started
 
@@ -81,10 +82,12 @@ hats dev-app
 
 This produces `/Applications/Conductor Dev.app` with its own bundle identifier,
 database and login. Both apps can run at the same time in isolated mode.
-Existing Conductor workspaces are not imported automatically. The beta's
-`workspace-snapshot` command exports a local metadata inventory, not a live
-database or a workspace restore. Shared Hats profiles and global routing
-settings are preserved.
+Existing Conductor workspaces are not imported into an isolated copy.
+To access the original live data, use the experimental `hats dev-app --shared`
+mode only after backing up your data and quitting both apps. The shared copy
+and stock cannot run together; see [shared-mode safety](docs/electron.md).
+The `workspace-snapshot` command remains a read-only metadata inventory.
+Hats profiles and global routing settings are preserved.
 
 For beta testing, select the explicitly marked prerelease on GitHub instead of
 `releases/latest`. Download both the ARM64 archive and its checksum. The

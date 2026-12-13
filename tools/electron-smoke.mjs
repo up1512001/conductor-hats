@@ -1,15 +1,17 @@
-/** Generate a diagnostic renderer probe for the isolated, signed-out CI copy.
+/** Generate a diagnostic renderer probe for a signed-out CI copy.
  * It uses the vendor's existing bridge, touches only temporary status markers
  * and never requests credentials, a debugger or new permissions.
  */
 
 const marker = process.argv[2];
+const mode = process.argv[3] ?? "isolated";
+if (mode !== "isolated" && mode !== "shared") throw new Error("invalid data mode");
 if (!marker || !marker.startsWith("/") || marker.includes("\n")) {
   throw new Error("expected an absolute marker path");
 }
 
 console.log(
-  "(" + (async function smoke(marker) {
+  "(" + (async function smoke(marker, mode) {
     const quote = (value) => "'" + value.replaceAll("'", "'\\''") + "'";
     const bridge = window.__CONDUCTOR_DESKTOP_INTERNALS__;
     if (!bridge || typeof bridge.invoke !== "function") {
@@ -37,6 +39,9 @@ console.log(
       document.querySelector('script[src="/hats-guard.js"]') &&
       document.getElementById("cma-style")?.sheet,
       30000, "installed panel or styles not loaded");
+    if (!!document.querySelector('meta[name="hats-data-mode"][content="shared"]') !== (mode === "shared")) {
+      throw new Error("Hats Electron smoke: wrong data mode marker");
+    }
     await stage("panel-loaded");
     const trigger = await until(() => {
       const node = document.getElementById("cma-toolbar-btn") ||
@@ -97,5 +102,5 @@ console.log(
         view.textContent.includes("Open a workspace");
     }, 10000, "signed-out mobile access view missing");
     await stage("hats-electron-smoke-ok");
-  }).toString() + ")(" + JSON.stringify(marker) + ").catch(error => console.error(error));"
+  }).toString() + ")(" + JSON.stringify(marker) + "," + JSON.stringify(mode) + ").catch(error => console.error(error));"
 );

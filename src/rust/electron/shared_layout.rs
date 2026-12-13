@@ -162,10 +162,9 @@ function __hatsSharedPrepare() {
       __hatsSharedExit(1, "stock-database-still-open");
     }
     const privateDir = __hatsPrivatePaths.appData;
-    __hatsSharedFs.mkdirSync(privateDir, { recursive: true, mode: 0o700 });
     const browserDir = __hatsSharedPath.join(privateDir, "electron-shared");
-    __hatsSharedFs.mkdirSync(browserDir, { recursive: true, mode: 0o700 });
     for (const directory of [privateDir, browserDir]) {
+      __hatsSharedFs.mkdirSync(directory, { recursive: true, mode: 0o700 });
       const stat = __hatsSharedFs.lstatSync(directory);
       if (!stat.isDirectory() || stat.isSymbolicLink() ||
           stat.uid !== process.getuid() ||

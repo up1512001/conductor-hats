@@ -40,28 +40,44 @@ with accounts for which you have authorization. The copy needs its own login. El
 items, and the legacy reset-keychain command refuses Electron bundles. Use the
 application's normal sign-out control instead.
 
-### Existing workspaces and shared-mode safety
+### Existing workspaces: experimental shared mode
 
-An isolated copy intentionally does not open the production database or reuse
-its Keychain login. Do not copy a production bundle and patch it under the same
-identity, point the copy at the live database with a symlink, or copy a running
-SQLite database and its WAL files with ordinary file copying. These workarounds
-can expose the same data to two independent native servers and invalidate
-credential access. A shared-data mode needs verified mutual exclusion with the
-unmodified vendor application and explicit migration/rollback behavior;
-the isolated mode is the only supported mode until those checks are complete.
-The CI-only instance-lock probe tests both launch orders on a disposable runner
-while keeping the two native databases separate. A second CI-only candidate
-opens a disposable, populated stock database and checks that the native server
-really holds that file, that both competing launches are refused, and that the
-original can reopen the intact database. The native-data probe passed both launch orders on 0.105.0. A further
-CI-only candidate retains the exact original signed native executable and
-stock native identity, with separate Electron session storage. It still
-shares appData and appConfig with stock. The vendor-created database contains
-a secrets table and settings and identity-association tables. A signed-out
-lock test does not establish that native credential handling, mobile scope
-or agent routing are safe with a signed-in database. Requests for `--shared`
-therefore still fail before modifying anything.
+**Back up your Conductor data first.** Shared mode is opt-in and supports only
+the pinned official Apple Silicon 0.105.0 release. It opens the original live
+database and configuration using the same vendor-signed native executable and
+native identity, while retaining the copy's separate bundle, URL scheme and
+Electron browser session storage. Changes to shared data, including account
+or settings changes made by Conductor, also affect stock.
+
+Quit both applications, then run from a regular terminal:
+
+```sh
+hats dev-app --shared --force
+hats patch
+hats verify
+open "/Applications/Conductor Dev.app"
+```
+
+The original bundle is never patched. Both applications contend on the stock
+Electron instance lock. The shared copy checks the exact stock archive and
+native executable, refuses linked databases and journals, and checks for
+leftover database owners before starting the native server. It refuses a
+changed or missing stock release. Quit the shared copy before updating or
+opening stock. Do not replace the stock app while shared mode is running.
+
+`hats repatch --no-launch` preserves the existing mode; specify
+`--isolated` to return to the separate database, or `--shared` to choose
+live shared data. A mode change requires a rebuild, not `--keep-app`.
+Shared rebuilds require both apps to be stopped and never force-kill the
+database owner. The initial shared build does not migrate or overwrite
+either database. Do not copy, symlink or manually edit the stock database.
+
+The signed-out native data tests use a disposable database and verify
+mutual exclusion, original executable signatures, workspace preservation
+and database integrity. They do not establish real-account Keychain, OAuth,
+chat switching or phone behavior. Test shared mode in a disposable macOS
+profile before trusting it with important work. No credentials are extracted,
+copied or reset by Hats.
 
 For a read-only inventory, quit Conductor and run
 `hats workspace-snapshot before-migration` on Apple Silicon. This reads the
@@ -77,8 +93,9 @@ the normal app UI with fresh checkout paths. This does not automatically
 restore workspaces or settings and is not equivalent to live shared access.
 Existing Hats profiles and routes remain in `~/.conductor-accounts`.
 The isolated Electron copy keeps composer choices and session pins separate
-from the stock/legacy namespace. The original records are retained. Native
-agent resolution and process discovery respect the selected data source.
+from the stock/shared/legacy namespace. The original records are retained.
+Native agent resolution, process discovery, and mobile commands respect the
+selected data source.
 Do not enable a remote debugger or disable its sandbox.
 
 Hats recalculates hashes for edited ASAR files and the archive header,

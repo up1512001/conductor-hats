@@ -22,7 +22,7 @@ use archive::Archive;
 pub use bundle::{build, rebuild};
 pub(crate) use bundle::{ensure_stopped, stage_copy};
 pub(crate) use mode::{current_mode, select_mode, DataMode};
-pub use scope::{copy_database, isolated_scope, scoped_identifier};
+pub use scope::{copy_database, isolated_scope, native_identifier, scoped_identifier};
 pub(crate) use scripts::patch_scripts;
 
 const HTML: &str = "frontend/index.html";

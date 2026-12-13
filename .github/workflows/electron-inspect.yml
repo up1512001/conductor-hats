@@ -54,7 +54,7 @@ jobs:
           pnpm typecheck
           pnpm build
           pnpm verify
-          node --test tools/project-route.test.mjs
+          node --test tools/project-route.test.mjs tools/electron-scope.test.mjs
       - name: Rust formatting
         id: fmt
         run: cargo fmt --all -- --check
@@ -214,7 +214,8 @@ jobs:
       - name: Probe existing native data with both launch orders
         if: success() || steps.fmt.outcome == 'failure'
         run: |
-          HATS_LOCK_REFERENCE="$REFERENCE_APP" cargo test --bin hats electron::shared_probe::shared_native_data_round_trip -- --ignored --exact --nocapture
+          HATS_LOCK_REFERENCE="$REFERENCE_APP" HATS_TEST_BINARY="$PWD/target/release/hats" \
+            cargo test --bin hats electron::shared_probe::shared_native_data_round_trip -- --ignored --exact --nocapture
 
       - name: Upload validated ARM64 release archive
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
