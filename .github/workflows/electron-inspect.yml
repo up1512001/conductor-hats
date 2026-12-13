@@ -118,9 +118,13 @@ jobs:
             if test -f "$MARKER"; then
               break
             fi
-            kill -0 "$APP_PID" || { echo "Electron exited before the renderer probe completed"; exit 1; }
+            kill -0 "$APP_PID" || { echo "Electron exited before the renderer probe completed"; tail -n 80 "$RUNNER_TEMP/hats-electron-launch.log"; exit 1; }
             sleep 1
           done
+          if ! test -f "$MARKER"; then
+            tail -n 80 "$RUNNER_TEMP/hats-electron-launch.log"
+            exit 1
+          fi
           test "$(cat "$MARKER")" = hats-electron-smoke-ok
           kill -TERM "$APP_PID" 2>/dev/null || true
           wait "$APP_PID" 2>/dev/null || true
