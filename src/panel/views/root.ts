@@ -71,6 +71,10 @@ export function rootView(state: PanelState, host: HTMLElement): void {
       .catch((e) => note(host, message(e)));
   });
   host.appendChild(toggle);
+  if (window.__CONDUCTOR_DESKTOP_INTERNALS__) {
+    host.appendChild(el("div", "cma-note",
+      "Routing is a global Conductor setting shared by both copies."));
+  }
 
   host.appendChild(el("div", "cma-note", footText(state)));
 }

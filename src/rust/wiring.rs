@@ -7,6 +7,11 @@ use crate::{manage, paths, profile, resolve, settings, store};
 const CLAUDE_KEY: &str = "claude_code_executable_path";
 const CODEX_KEY: &str = "codex_executable_path";
 
+#[path = "wiring_settings.rs"]
+mod saved_settings;
+
+const ACCOUNT_COMMAND: &str = include_str!("../../commands/account.md");
+
 /// The routers are this binary under another name, so install writes symlinks
 /// rather than copying anything: one artifact, two entry points.
 pub fn install() -> Result<(), String> {
@@ -42,16 +47,7 @@ pub fn install() -> Result<(), String> {
     }
 
     let settings_file = settings::conductor_settings();
-    settings::set_key(
-        &settings_file,
-        CLAUDE_KEY,
-        &bin.join("claude-router").to_string_lossy(),
-    )?;
-    settings::set_key(
-        &settings_file,
-        CODEX_KEY,
-        &bin.join("codex-router").to_string_lossy(),
-    )?;
+    saved_settings::enable(&settings_file, &bin)?;
 
     println!("Installed to {}", bin.display());
     println!("Wrote to {}:", settings_file.display());
@@ -68,41 +64,27 @@ pub fn install() -> Result<(), String> {
     if let Some(dir) = command.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
-    if let Some(source) = command_source() {
-        let _ = std::fs::remove_file(&command);
-        if std::fs::copy(&source, &command).is_ok() {
-            println!("  {}  (adds /account inside Conductor)", command.display());
-        }
+    if !command.exists() && !command.is_symlink() {
+        std::fs::write(&command, ACCOUNT_COMMAND)
+            .map_err(|e| format!("{}: {e}", command.display()))?;
+        println!("  {}  (adds /account inside Conductor)", command.display());
+    } else if !std::fs::read_to_string(&command).is_ok_and(|body| body == ACCOUNT_COMMAND) {
+        println!("  Preserved existing /account command: {}", command.display());
     }
     println!();
     println!("Re-run install after pulling changes; doctor warns when the copy is stale.");
     Ok(())
 }
 
-/// Shipped beside the binary in a release, or in the checkout during development.
-/// Where `commands/account.md` sits relative to the binary.
-///
-/// Beside it in a release tarball, one level up in an install. From a cargo
-/// build it is two levels up, past target/release, and missing that case meant
-/// `install` from a checkout quietly deployed no slash command at all: the panel
-/// worked and `/account` was simply absent, with nothing said.
-fn command_source() -> Option<std::path::PathBuf> {
-    let exe = std::env::current_exe().ok()?;
-    let base = exe.parent()?;
-    [
-        base.join("commands/account.md"),
-        base.join("../commands/account.md"),
-        base.join("../../commands/account.md"),
-    ]
-    .into_iter()
-    .find(|candidate| candidate.is_file())
-}
-
 pub fn uninstall() -> Result<(), String> {
     let settings_file = settings::conductor_settings();
-    settings::unset_key(&settings_file, CLAUDE_KEY)?;
-    settings::unset_key(&settings_file, CODEX_KEY)?;
-    let _ = std::fs::remove_file(settings::commands_dir().join("account.md"));
+    saved_settings::disable(&settings_file, &manage::install_bin())?;
+    let command = settings::commands_dir().join("account.md");
+    if !command.is_symlink()
+        && std::fs::read_to_string(&command).is_ok_and(|body| body == ACCOUNT_COMMAND)
+    {
+        std::fs::remove_file(&command).map_err(|e| format!("{}: {e}", command.display()))?;
+    }
     println!("Router off. Restart Conductor for it to take effect.");
     println!("Your profiles and routes are untouched; hats install turns it back on.");
     Ok(())

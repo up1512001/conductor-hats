@@ -32,7 +32,10 @@ Tauri development data is not copied or migrated automatically. Production
 Conductor's application bundle, database and credentials are not modified by
 copy creation or patching. Hats profiles, routes, slash commands and the
 global `~/.conductor/settings.toml` routing configuration are shared with the
-normal installation. Turning routing on or off changes that global setting. Only use the copy
+normal installation. Turning routing on or off changes that global setting.
+Hats saves preexisting executable overrides and restores them on uninstall,
+without undoing a later user edit. A preexisting custom /account command is
+left untouched. Only use the copy
 with accounts for which you have authorization. The copy needs its own login.
 
 ### Existing workspaces and shared-mode safety

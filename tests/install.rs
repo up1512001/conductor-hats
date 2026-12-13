@@ -236,3 +236,38 @@ fn the_router_works_through_a_symlink() {
         .to_string();
     assert_eq!(got, s.accounts().join("claude/work").to_string_lossy());
 }
+
+#[test]
+fn routing_toggle_restores_existing_overrides_and_preserves_later_edits() {
+    let s = Sandbox::new();
+    let original = "claude_code_executable_path = \"/custom/claude\" # original\ncodex_executable_path = \"/custom/codex\"\n";
+    std::fs::write(s.settings(), original).unwrap();
+    s.hats(&["install"]).ok();
+    s.hats(&["install"]).ok();
+    let current = std::fs::read_to_string(s.settings()).unwrap();
+    let changed = current
+        .lines()
+        .map(|line| if line.starts_with("codex_executable_path =") {
+            "codex_executable_path = \"/another/codex\""
+        } else {
+            line
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    std::fs::write(s.settings(), changed + "\n").unwrap();
+    s.hats(&["uninstall"]).ok();
+    let restored = std::fs::read_to_string(s.settings()).unwrap();
+    assert!(restored.contains("claude_code_executable_path = \"/custom/claude\" # original"));
+    assert!(restored.contains("codex_executable_path = \"/another/codex\""));
+}
+
+#[test]
+fn custom_slash_command_is_never_overwritten_or_removed() {
+    let s = Sandbox::new();
+    std::fs::create_dir_all(s.path("commands")).unwrap();
+    std::fs::write(s.path("commands/account.md"), "my own command").unwrap();
+    s.hats(&["install"]).ok();
+    assert_eq!(s.read("commands/account.md"), "my own command");
+    s.hats(&["uninstall"]).ok();
+    assert_eq!(s.read("commands/account.md"), "my own command");
+}

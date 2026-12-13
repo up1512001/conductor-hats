@@ -56,8 +56,29 @@ fn is_key(line: &str, key: &str) -> bool {
 /// separates them rather than below it, so that removing the key again leaves
 /// the file exactly as it was found.
 pub fn set_key(path: &Path, key: &str, value: &str) -> Result<(), String> {
+    let value = serde_json::to_string(value).map_err(|e| e.to_string())?;
+    set_line(path, key, &format!("{key} = {value}"))
+}
+
+pub fn key_line(path: &Path, key: &str) -> Result<Option<String>, String> {
+    let body = match std::fs::read_to_string(path) {
+        Ok(body) => body,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(format!("{}: {e}", path.display())),
+    };
+    Ok(body
+        .lines()
+        .take_while(|line| !table_header(line))
+        .find(|line| is_key(line, key))
+        .map(str::to_string))
+}
+
+pub fn set_line(path: &Path, key: &str, line: &str) -> Result<(), String> {
+    if !is_key(line, key) || line.contains(['\n', '\r']) {
+        return Err(format!("invalid saved setting: {key}"));
+    }
     let existing = read(path);
-    let line = format!("{key} = \"{value}\"");
+    let line = line.to_string();
     let mut out: Vec<String> = Vec::new();
     let mut placed = false;
     let mut top_level = true;
