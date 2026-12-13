@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use super::{is_mach_o, run};
+use crate::devapp;
 
 fn sign_existing(path: &Path) -> Result<(), String> {
     run(
@@ -67,7 +68,27 @@ fn required_entitlements(app: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// Match the actual helper names Electron's native startup resolves.
+pub fn verify_electron_helpers(app: &Path) -> Result<(), String> {
+    let plist = app.join("Contents/Info.plist");
+    let name = devapp::plist_get(&plist, "CFBundleName").ok_or("missing bundle name")?;
+    if name.is_empty() || name.contains('/') {
+        return Err("invalid Electron bundle name".into());
+    }
+    for suffix in ["", " (Renderer)", " (GPU)", " (Plugin)"] {
+        let helper_name = format!("{name} Helper{suffix}");
+        let helper = app
+            .join("Contents/Frameworks")
+            .join(format!("{helper_name}.app"));
+        if !helper.join("Contents/MacOS").join(&helper_name).is_file() {
+            return Err(format!("Electron helper executable missing: {helper_name}"));
+        }
+    }
+    Ok(())
+}
+
 pub fn verify_electron(app: &Path) -> Result<(), String> {
+    verify_electron_helpers(app)?;
     run(
         "codesign",
         &["--verify", "--deep", "--strict", &app.to_string_lossy()],

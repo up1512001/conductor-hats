@@ -25,7 +25,9 @@ target/release/hats patch
 target/release/hats verify
 ```
 
-Electron copies use `com.conductor.app.hats` and `conductor-dev://`. Existing
+Electron copies use `com.conductor.app.hats` and `conductor-dev://`. The vendor's
+internal bundle and helper names remain unchanged because Electron resolves its
+helper executables by those names before JavaScript starts. Existing
 Tauri development data is not copied or migrated automatically. Production
 Conductor, its database and credentials are not modified. Only use the copy
 with accounts for which you have authorization. The copy needs its own login.

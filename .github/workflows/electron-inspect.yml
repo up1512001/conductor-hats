@@ -73,6 +73,11 @@ jobs:
           ARCHIVE="$REFERENCE_APP/Contents/Resources/app.asar"
           BEFORE="$(shasum -a 256 "$ARCHIVE")"
           "$HATS" dev-app --src "$REFERENCE_APP" --app "$DEV"
+          for field in CFBundleName CFBundleDisplayName CFBundleExecutable; do
+            original="$(/usr/libexec/PlistBuddy -c "Print :$field" "$REFERENCE_APP/Contents/Info.plist" 2>/dev/null || true)"
+            copied="$(/usr/libexec/PlistBuddy -c "Print :$field" "$DEV/Contents/Info.plist" 2>/dev/null || true)"
+            test "$original" = "$copied"
+          done
           "$HATS" patch --app "$DEV"
           "$HATS" verify --app "$DEV"
           "$HATS" assets --app "$DEV" --dump /hats-panel.js > "$RUNNER_TEMP/panel.js"

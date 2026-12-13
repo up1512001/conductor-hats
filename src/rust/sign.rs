@@ -8,7 +8,9 @@ use std::process::Command;
 
 #[path = "electron/signing.rs"]
 mod electron_signing;
-pub use electron_signing::{resign_electron_bundle, resign_electron_outer, verify_electron};
+pub use electron_signing::{
+    resign_electron_bundle, resign_electron_outer, verify_electron, verify_electron_helpers,
+};
 
 fn run(cmd: &str, args: &[&str]) -> Result<Vec<u8>, String> {
     let out = Command::new(cmd)

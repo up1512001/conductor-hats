@@ -140,8 +140,11 @@ pub fn build(opts: &devapp::Options) -> Result<(), String> {
     copy(&src, &staged)?;
     let plist = staged.join("Contents/Info.plist");
     devapp::plist_set(&plist, "CFBundleIdentifier", identity::COPY_ID)?;
-    devapp::plist_set(&plist, "CFBundleName", "Conductor Dev")?;
-    let _ = devapp::plist_set(&plist, "CFBundleDisplayName", "Conductor Dev");
+    /* Electron's native startup looks up helpers using the original bundle
+     * name before main.cjs runs. Keep both vendor name fields and the helper
+     * executable names intact; the isolated identifier and .app path distinguish
+     * the copy. */
+    sign::verify_electron_helpers(&staged)?;
     devapp::claim_scheme(&staged)?;
     let frameworks = staged.join("Contents/Frameworks");
     for entry in std::fs::read_dir(frameworks).map_err(|e| e.to_string())? {

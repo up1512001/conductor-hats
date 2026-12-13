@@ -15,7 +15,7 @@ pub fn rewrite(main: &str) -> Result<String, String> {
         );
     }
     let code = format!(
-        "{anchor}\nconst {MARKER} = true;\nidentity.identifier = {COPY_ID:?};\nidentity.productName = \"Conductor Dev\";\nidentity.deepLinkScheme = \"conductor-dev\";\nidentity.updaterEndpoint = \"https://updates.invalid/hats-copy\";\n"
+        "{anchor}\nconst {MARKER} = true;\nidentity.identifier = {COPY_ID:?};\nidentity.deepLinkScheme = \"conductor-dev\";\nidentity.updaterEndpoint = \"https://updates.invalid/hats-copy\";\n"
     );
     Ok(main.replacen(anchor, &code, 1))
 }
@@ -30,6 +30,7 @@ mod tests {
         let source = "case \"com.conductor.app.hats\": CONDUCTOR_APP_IDENTIFIER: identity.identifier; identifier: identity.identifier, resourceDir; var identity = resolveIdentity();";
         let patched = rewrite(source).unwrap();
         assert!(patched.contains("identity.identifier = \"com.conductor.app.hats\""));
+        assert!(!patched.contains("identity.productName ="));
         assert!(rewrite(&patched).is_err());
         assert!(rewrite(&format!("{source}\n{source}")).is_err());
     }
