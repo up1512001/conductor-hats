@@ -10,6 +10,7 @@ pub fn verify(main: &str) -> Result<(), String> {
         "identity.identifier = \"com.conductor.app.hats\";",
         "identity.deepLinkScheme = \"conductor-dev\";",
         "identity.updaterEndpoint = \"https://updates.invalid/hats-copy\";",
+        "const __hatsRunnerVersion = ",
     ];
     if expected.iter().any(|line| main.matches(line).count() != 1) {
         return Err("Electron identity or update policy does not match the supported copy".into());
@@ -38,8 +39,13 @@ function __hatsCheckCopyData(data) {
       current = path.join(current, part);
       check(current, true);
     }
-    for (const name of ["electron", "electron-shared", "agent-binaries"]) {
+    for (const name of ["electron", "electron-shared", "agent-binaries", "runners"]) {
       check(path.join(data, name), true);
+    }
+    const runner = path.join(data, "runners", __hatsRunnerVersion);
+    check(runner, true);
+    for (const name of ["conductor-runtime", "libsqlite3.dylib", "runner.log"]) {
+      check(path.join(runner, name), false);
     }
     for (const name of ["conductor.db", "conductor.db-wal", "conductor.db-shm",
                         "conductor.db-journal", "settings-cache.json"]) {
@@ -72,7 +78,8 @@ pub fn rewrite(main: &str) -> Result<String, String> {
     /* The settings cache is constructed before the native server creates its
      * directories. Initialize only this isolated copy's data directory. */
     let setup = format!(
-        "{paths_anchor}\nconst __hatsCopyFs = require(\"node:fs\");\n{DATA_GUARD}\n__hatsCheckCopyData(paths.appData);\n__hatsCopyFs.mkdirSync(paths.appData, {{ recursive: true, mode: 0o700 }});\n"
+        "{paths_anchor}\nconst __hatsCopyFs = require(\"node:fs\");\nconst __hatsRunnerVersion = {:?};\n{DATA_GUARD}\n__hatsCheckCopyData(paths.appData);\n__hatsCopyFs.mkdirSync(paths.appData, {{ recursive: true, mode: 0o700 }});\n",
+        super::runner::VERSION
     );
     Ok(main
         .replacen(anchor, &code, 1)

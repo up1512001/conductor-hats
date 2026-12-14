@@ -156,9 +156,8 @@ jobs:
           BEFORE="$(shasum -a 256 "$ARCHIVE")"
           NATIVE=Contents/Resources/conductor-native-server
           STOCK_NATIVE="$(shasum -a 256 "$REFERENCE_APP/$NATIVE")"
-          bash tools/electron-runner-check.sh seed "$REFERENCE_APP"
           "$HATS" dev-app --src "$REFERENCE_APP" --app "$DEV"
-          bash tools/electron-runner-check.sh cached "$REFERENCE_APP"
+          diff -qr "$REFERENCE_APP/Contents/Resources/bin" "$DEV/Contents/Resources/bin"
           NATIVE_CD_HASH="$(codesign -dv --verbose=4 "$DEV/$NATIVE" 2>&1 | sed -n 's/^CDHash=//p')"
           test -n "$NATIVE_CD_HASH"
           for field in CFBundleName CFBundleDisplayName CFBundleExecutable; do
@@ -266,6 +265,7 @@ jobs:
           kill -TERM "$APP_PID" 2>/dev/null || true
           wait "$APP_PID" 2>/dev/null || true
           trap - EXIT
+          bash tools/electron-runner-check.sh upgrade "$REFERENCE_APP" "$DEV" "$HATS"
           "$HATS" revert --app "$DEV"
           "$HATS" patch --app "$DEV"
           "$HATS" verify --app "$DEV"

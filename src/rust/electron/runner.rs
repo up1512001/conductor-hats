@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 const INTERNAL: &str = "Contents/Resources/bin/.internal";
-const VERSION: &str = "2260a96be2ca6b9b";
+pub(super) const VERSION: &str = "2260a96be2ca6b9b";
 const STAMP: &str = "conductor-runtime.runner-version";
 const STAMP_HASH: &str = "1cd2ffda1aec4c1f57c6e02af738f086f234f6f8717ca347f4655b66e351abc6";
 const PAIR: [(&str, &str); 2] = [
@@ -91,6 +91,21 @@ fn existing_cache(home: &Path) -> Result<Option<PathBuf>, String> {
         return Err("isolated runner cache is linked".into());
     }
     Ok(Some(dir))
+}
+
+/// The public verify command must distinguish bundle health from a stale
+/// extracted runtime. Fresh copies legitimately have no runner cache yet.
+pub(super) fn verify_isolated_cache() -> Result<(), String> {
+    let home = crate::paths::home()
+        .canonicalize()
+        .map_err(|e| e.to_string())?;
+    if let Some(dir) = existing_cache(&home)? {
+        require_pair(&dir).map_err(|error| format!("isolated runner cache: {error}"))?;
+        println!("    isolated runner cache: pinned vendor signatures valid");
+    } else {
+        println!("    isolated runner cache: not yet initialized");
+    }
+    Ok(())
 }
 
 fn offline(dir: &Path) -> Result<(), String> {

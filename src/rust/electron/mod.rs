@@ -233,6 +233,15 @@ pub fn verify(app: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// Verify the installed bundle and its extracted cache without changing either.
+pub fn verify_installed(app: &Path) -> Result<(), String> {
+    verify(app)?;
+    if current_mode(app)? == DataMode::Isolated {
+        runner::verify_isolated_cache()?;
+    }
+    Ok(())
+}
+
 pub fn asset_bytes(app: &Path, pattern: &str) -> Result<Vec<u8>, String> {
     let archive = open_checked(app)?;
     let key = archive

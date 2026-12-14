@@ -55,7 +55,7 @@ fn contains(path: &Path, needle: &str) -> bool {
 
 pub fn run(app: &Path) -> Result<(), String> {
     if crate::electron::is_app(app) {
-        return crate::electron::verify(app);
+        return crate::electron::verify_installed(app);
     }
     println!("app:      {}", app.display());
     if !app.is_dir() {
