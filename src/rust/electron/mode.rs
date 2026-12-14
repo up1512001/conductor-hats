@@ -31,6 +31,9 @@ pub(super) fn from_main(main: &str) -> DataMode {
 
 pub(super) fn verify(app: &Path, main: &str) -> Result<DataMode, String> {
     identity::verify(main)?;
+    if !main.contains(&format!("const __hatsRunnerVersion = {:?};", runner::VERSION)) {
+        return Err("old Electron runner guard; run hats repatch without --keep-app".into());
+    }
     runner::verify(app)?;
     let mode = from_main(main);
     if mode == DataMode::Shared {

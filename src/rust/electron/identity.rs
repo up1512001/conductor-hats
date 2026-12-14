@@ -10,7 +10,6 @@ pub fn verify(main: &str) -> Result<(), String> {
         "identity.identifier = \"com.conductor.app.hats\";",
         "identity.deepLinkScheme = \"conductor-dev\";",
         "identity.updaterEndpoint = \"https://updates.invalid/hats-copy\";",
-        "const __hatsRunnerVersion = ",
     ];
     if expected.iter().any(|line| main.matches(line).count() != 1) {
         return Err("Electron identity or update policy does not match the supported copy".into());
@@ -100,6 +99,11 @@ mod tests {
         assert!(patched.contains("__hatsCopyFs.mkdirSync(paths.appData"));
         assert!(patched.contains("isSymbolicLink()"));
         assert!(verify(&patched).is_ok());
+        let legacy = patched.replace(
+            &format!("const __hatsRunnerVersion = {:?};", super::super::runner::VERSION),
+            "",
+        );
+        assert!(verify(&legacy).is_ok());
         assert!(verify(
             &patched.replace("https://updates.invalid/hats-copy", "https://example.com")
         )
