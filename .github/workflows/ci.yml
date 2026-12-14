@@ -145,6 +145,20 @@ jobs:
           done
           "$HATS" patch --app "$DEV"
           "$HATS" verify --app "$DEV"
+          # A valid static signature alone does not guarantee a launchable
+          # ad-hoc Electron process on macOS 27. Exercise the exact missing entitlement.
+          ENT="$RUNNER_TEMP/hats-launch-entitlements.plist"
+          codesign -d --entitlements - --xml "$DEV" > "$ENT"
+          /usr/libexec/PlistBuddy -c 'Delete :com.apple.security.cs.disable-library-validation' "$ENT"
+          codesign --force --sign - --preserve-metadata=flags --entitlements "$ENT" "$DEV"
+          codesign --verify --deep --strict "$DEV"
+          if "$HATS" verify --app "$DEV" > "$RUNNER_TEMP/launch-signature-check.log" 2>&1; then
+            echo "verify unexpectedly accepted a missing library validation exception"
+            exit 1
+          fi
+          grep -F 'missing its ad-hoc library validation exception' "$RUNNER_TEMP/launch-signature-check.log"
+          "$HATS" patch --app "$DEV"
+          "$HATS" verify --app "$DEV"
           "$HATS" assets --app "$DEV" --dump /hats-panel.js > "$RUNNER_TEMP/panel.js"
           node --check "$RUNNER_TEMP/panel.js"
           "$HATS" assets --app "$DEV" --dump /hats-guard.js > "$RUNNER_TEMP/guard.js"

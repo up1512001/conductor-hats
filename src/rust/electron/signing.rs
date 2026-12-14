@@ -1,9 +1,7 @@
 //! Re-sign Electron code inside out, retaining its existing entitlements and flags.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
-
-use super::{is_mach_o, run};
+use super::{is_mach_o, run, Scratch};
 use crate::devapp;
 
 fn sign_existing(path: &Path) -> Result<(), String> {
@@ -51,21 +49,97 @@ fn collect(
     Ok(())
 }
 
-fn required_entitlements(app: &Path) -> Result<(), String> {
-    let out = Command::new("codesign")
-        .args(["-d", "--entitlements", "-", "--xml"])
-        .arg(app)
-        .output()
-        .map_err(|e| e.to_string())?;
-    if !out.status.success()
-        || !String::from_utf8_lossy(&out.stdout).contains("com.apple.security.cs.allow-jit")
-    {
+const LIBRARY_VALIDATION: &str = "com.apple.security.cs.disable-library-validation";
+const JIT: &str = "com.apple.security.cs.allow-jit";
+
+fn entitlements_xml(app: &Path) -> Result<Vec<u8>, String> {
+    run(
+        "codesign",
+        &["-d", "--entitlements", "-", "--xml", &app.to_string_lossy()],
+    )
+}
+
+fn entitlement_enabled(xml: &[u8], key: &str) -> bool {
+    let compact: String = String::from_utf8_lossy(xml)
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .collect();
+    compact.contains(&format!("<key>{key}</key><true/>"))
+        || compact.contains(&format!("<key>{key}</key><true></true>"))
+}
+
+/// Preserve hardened runtime and every existing entitlement, adding only
+/// the library-loading exception needed by locally ad-hoc signed Electron apps.
+fn sign_process(app: &Path) -> Result<(), String> {
+    let original = entitlements_xml(app)?;
+    if entitlement_enabled(&original, LIBRARY_VALIDATION) {
+        return sign_existing(app);
+    }
+    let scratch = Scratch::new()?;
+    let plist = scratch.0.join("electron.plist");
+    let empty = b"<?xml version=\"1.0\"?><plist version=\"1.0\"><dict/></plist>";
+    let bytes = if original.is_empty() {
+        empty.as_slice()
+    } else {
+        original.as_slice()
+    };
+    std::fs::write(&plist, bytes).map_err(|e| e.to_string())?;
+    let file = plist.to_string_lossy();
+    let _ = run(
+        "/usr/libexec/PlistBuddy",
+        &["-c", &format!("Delete :{LIBRARY_VALIDATION}"), &file],
+    );
+    run(
+        "/usr/libexec/PlistBuddy",
+        &["-c", &format!("Add :{LIBRARY_VALIDATION} bool true"), &file],
+    )?;
+    run(
+        "codesign",
+        &[
+            "--force",
+            "--sign",
+            "-",
+            "--preserve-metadata=flags",
+            "--entitlements",
+            &file,
+            &app.to_string_lossy(),
+        ],
+    )?;
+    Ok(())
+}
+
+fn verify_process(app: &Path, jit: bool) -> Result<(), String> {
+    let xml = entitlements_xml(app)?;
+    if !entitlement_enabled(&xml, LIBRARY_VALIDATION) {
+        return Err(format!(
+            "{} is missing its ad-hoc library validation exception; run hats repatch",
+            app.display()
+        ));
+    }
+    if jit && !entitlement_enabled(&xml, JIT) {
         return Err(format!(
             "{} is missing its original JIT entitlement",
             app.display()
         ));
     }
     Ok(())
+}
+
+/// Direct framework helper apps are independent Electron loading processes.
+fn helper_apps(app: &Path) -> Result<Vec<PathBuf>, String> {
+    let mut helpers = Vec::new();
+    for entry in std::fs::read_dir(app.join("Contents/Frameworks")).map_err(|e| e.to_string())? {
+        let entry = entry.map_err(|e| e.to_string())?;
+        let path = entry.path();
+        if path.extension().is_some_and(|s| s == "app") {
+            if !entry.file_type().map_err(|e| e.to_string())?.is_dir() {
+                return Err(format!("unsafe Electron helper: {}", path.display()));
+            }
+            helpers.push(path);
+        }
+    }
+    helpers.sort();
+    Ok(helpers)
 }
 
 /// Match the actual helper names Electron's native startup resolves.
@@ -93,17 +167,29 @@ pub fn verify_electron(app: &Path) -> Result<(), String> {
         "codesign",
         &["--verify", "--deep", "--strict", &app.to_string_lossy()],
     )?;
-    required_entitlements(app)?;
-    let renderer = app.join("Contents/Frameworks/Conductor Helper (Renderer).app");
-    if !renderer.is_dir() {
-        return Err("Electron renderer helper not found".into());
+    verify_process(app, true)?;
+    for helper in helper_apps(app)? {
+        let renderer = helper
+            .file_stem()
+            .is_some_and(|s| s.to_string_lossy().ends_with(" (Renderer)"));
+        verify_process(&helper, renderer)?;
     }
-    required_entitlements(&renderer)
+    Ok(())
 }
 
-/// The vendor's nested signatures are retained for a frontend-only edit.
+/// Re-sign only the outer copy and helpers that need the ad-hoc exception.
+/// The framework and native executable signatures are left alone here.
 pub fn resign_electron_outer(app: &Path) -> Result<(), String> {
-    sign_existing(app)?;
+    if devapp::bundle_id(app).as_deref() != Some("com.conductor.app.hats") {
+        return Err("refusing to re-sign a non-Hats Electron application".into());
+    }
+    verify_electron_helpers(app)?;
+    for helper in helper_apps(app)? {
+        if !entitlement_enabled(&entitlements_xml(&helper)?, LIBRARY_VALIDATION) {
+            sign_process(&helper)?;
+        }
+    }
+    sign_process(app)?;
     let _ = run("xattr", &["-cr", &app.to_string_lossy()]);
     verify_electron(app)
 }
@@ -129,4 +215,27 @@ pub fn resign_electron_bundle(app: &Path, preserve_native: bool) -> Result<(), S
         sign_existing(&bundle)?;
     }
     resign_electron_outer(app)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn requires_boolean_true_not_just_the_entitlement_name() {
+        let xml = |value: &str| {
+            format!("<dict><key>{LIBRARY_VALIDATION}</key>\n{value}</dict>")
+        };
+        assert!(entitlement_enabled(
+            xml("<true />").as_bytes(),
+            LIBRARY_VALIDATION
+        ));
+        for value in ["<false/>", "<string>true</string>", "<integer>1</integer>"] {
+            assert!(!entitlement_enabled(
+                xml(value).as_bytes(),
+                LIBRARY_VALIDATION
+            ));
+        }
+        assert!(!entitlement_enabled(b"<dict/>", LIBRARY_VALIDATION));
+    }
 }

@@ -117,7 +117,14 @@ Hats recalculates hashes for edited ASAR files and the archive header,
 re-signs the Electron bundle and helpers while preserving entitlements, and
 stages replacement before swapping the copy into place. A failed verification
 does not replace the existing copy. The result is ad-hoc signed, not vendor
-notarized. Back up the development copy before experimenting.
+notarized. The local Electron app and its helper apps retain hardened runtime
+but need the library-validation exception because ad-hoc signatures lack a
+Team ID (macOS 27 can otherwise abort at launch despite valid signatures).
+This relaxes library-loading protection only for the modified copy, not the
+original app or the operating system. Verification checks the exception and
+the original JIT entitlement. Back up the development copy before experimenting.
+The launch smoke test currently runs on GitHub's macOS 26 ARM64 image; actual
+macOS 27 desktop acceptance remains necessary.
 
 `hats revert` restores its isolated frontend, `hats repatch` rebuilds it from
 the current production release, and `hats assets` reads renderer assets.
