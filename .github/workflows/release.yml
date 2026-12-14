@@ -32,9 +32,19 @@ jobs:
             TAG="$GITHUB_REF_NAME"
           fi
           CHANNEL="$(bash tools/release-version.sh "$TAG")"
+          export CARGO_MANIFEST_DIR="$GITHUB_WORKSPACE"
+          rustc --edition=2021 examples/set-version.rs -o "$RUNNER_TEMP/hats-set-version"
+          "$RUNNER_TEMP/hats-set-version" --check
+          awk -v version="${TAG#v}" '
+            $0 == "## " version { found=1; next }
+            found && /^## / { exit }
+            found && /[^[:space:]]/ { notes=1 }
+            END { if (!notes) exit 1 }
+          ' CHANGELOG.md
           printf 'tag=%s\nchannel=%s\n' "$TAG" "$CHANNEL" >> "$GITHUB_OUTPUT"
 
   validate:
+    needs: metadata
     uses: ./.github/workflows/ci.yml
 
   publish:

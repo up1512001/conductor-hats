@@ -24,7 +24,7 @@ import {
 } from "./triggers.js";
 import styles from "./styles.scss";
 
-const VERSION = "0.8.0-beta";
+const VERSION = "0.8.1-beta";
 
 function injectStyles(): void {
   if (document.getElementById("cma-style")) return;

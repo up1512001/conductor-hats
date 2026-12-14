@@ -94,7 +94,7 @@ and stock cannot run together; see [shared-mode safety](docs/electron.md).
 The `workspace-snapshot` command remains a read-only metadata inventory.
 Hats profiles and global routing settings are preserved.
 
-For beta testing, install the [v0.8.0-beta prerelease](https://github.com/up1512001/conductor-hats/releases/tag/v0.8.0-beta)
+For beta testing, install the [v0.8.1-beta prerelease](https://github.com/up1512001/conductor-hats/releases/tag/v0.8.1-beta)
 once it is published, rather than `releases/latest`. Download the ARM64 archive
 and checksum and use the verified archive installation above. This is also the
 upgrade path from old Hats releases without `hats update`. Quit both Conductor
@@ -178,7 +178,7 @@ the toolbar button, not the feature.
 
 ```sh
 hats update                       # latest stable release
-hats update --version v0.8.0-beta # an exact release, including a beta
+hats update --version v0.8.1-beta # an exact release, including a beta
 hats version
 ```
 
