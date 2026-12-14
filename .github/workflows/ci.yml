@@ -44,6 +44,10 @@ jobs:
           node --test tools/project-route.test.mjs tools/electron-scope.test.mjs
       - name: Rust formatting
         run: cargo fmt --all -- --check
+      - name: Test native namespace layout without macOS
+        run: |
+          rustc --edition=2021 --test src/rust/electron/native_keychain_layout.rs -o "$RUNNER_TEMP/hats-native-layout"
+          "$RUNNER_TEMP/hats-native-layout"
       - name: Repository hygiene and version checks
         run: |
           export CARGO_MANIFEST_DIR="$GITHUB_WORKSPACE"
@@ -53,13 +57,17 @@ jobs:
           "$RUNNER_TEMP/hats-set-version" --check
 
   test:
-    runs-on: macos-latest
+    runs-on: xcode-27
     timeout-minutes: 20
     steps:
-      - name: Verify Apple Silicon runner
+      - name: Verify Apple Silicon macOS 27 runner
         run: |
           sw_vers
           test "$(uname -m)" = arm64
+          test "$(sw_vers -productVersion | cut -d. -f1)" = 27
+          rustc --version
+          cargo --version
+          cargo clippy --version
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with:
@@ -137,12 +145,30 @@ jobs:
           DEV="$RUNNER_TEMP/Conductor Dev.app"
           ARCHIVE="$REFERENCE_APP/Contents/Resources/app.asar"
           BEFORE="$(shasum -a 256 "$ARCHIVE")"
+          NATIVE=Contents/Resources/conductor-native-server
+          STOCK_NATIVE="$(shasum -a 256 "$REFERENCE_APP/$NATIVE")"
           "$HATS" dev-app --src "$REFERENCE_APP" --app "$DEV"
+          NATIVE_CD_HASH="$(codesign -dv --verbose=4 "$DEV/$NATIVE" 2>&1 | sed -n 's/^CDHash=//p')"
+          test -n "$NATIVE_CD_HASH"
           for field in CFBundleName CFBundleDisplayName CFBundleExecutable; do
             original="$(/usr/libexec/PlistBuddy -c "Print :$field" "$REFERENCE_APP/Contents/Info.plist" 2>/dev/null || true)"
             copied="$(/usr/libexec/PlistBuddy -c "Print :$field" "$DEV/Contents/Info.plist" 2>/dev/null || true)"
             test "$original" = "$copied"
           done
+          "$HATS" patch --app "$DEV"
+          "$HATS" verify --app "$DEV"
+          # A valid static signature alone does not guarantee a launchable
+          # ad-hoc Electron process on macOS 27. Exercise the exact missing entitlement.
+          ENT="$RUNNER_TEMP/hats-launch-entitlements.plist"
+          codesign -d --entitlements - --xml "$DEV" > "$ENT"
+          /usr/libexec/PlistBuddy -c 'Delete :com.apple.security.cs.disable-library-validation' "$ENT"
+          codesign --force --sign - --preserve-metadata=flags --entitlements "$ENT" "$DEV"
+          codesign --verify --deep --strict "$DEV"
+          if "$HATS" verify --app "$DEV" > "$RUNNER_TEMP/launch-signature-check.log" 2>&1; then
+            echo "verify unexpectedly accepted a missing library validation exception"
+            exit 1
+          fi
+          grep -F 'missing its ad-hoc library validation exception' "$RUNNER_TEMP/launch-signature-check.log"
           "$HATS" patch --app "$DEV"
           "$HATS" verify --app "$DEV"
           "$HATS" assets --app "$DEV" --dump /hats-panel.js > "$RUNNER_TEMP/panel.js"
@@ -172,6 +198,21 @@ jobs:
           "$HATS" revert --app "$DEV"
           "$HATS" patch --app "$DEV"
           "$HATS" verify --app "$DEV"
+          # The original signed backend must remain untouched. An old copy
+          # retaining its production Keychain templates must fail verification.
+          test "$NATIVE_CD_HASH" = "$(codesign -dv --verbose=4 "$DEV/$NATIVE" 2>&1 | sed -n 's/^CDHash=//p')"
+          cp "$REFERENCE_APP/$NATIVE" "$DEV/$NATIVE"
+          codesign --force --sign - --preserve-metadata=entitlements,flags "$DEV"
+          codesign --verify --deep --strict "$DEV"
+          if "$HATS" verify --app "$DEV" > "$RUNNER_TEMP/keychain-check.log" 2>&1; then
+            echo "verify accepted an isolated copy using production Keychain templates"
+            exit 1
+          fi
+          grep -F 'isolated native Keychain namespace missing' "$RUNNER_TEMP/keychain-check.log"
+          "$HATS" repatch --src "$REFERENCE_APP" --app "$DEV" --no-launch
+          "$HATS" verify --app "$DEV"
+          test "$NATIVE_CD_HASH" = "$(codesign -dv --verbose=4 "$DEV/$NATIVE" 2>&1 | sed -n 's/^CDHash=//p')"
+          test "$STOCK_NATIVE" = "$(shasum -a 256 "$REFERENCE_APP/$NATIVE")"
           test "$BEFORE" = "$(shasum -a 256 "$ARCHIVE")"
           codesign --verify --strict "$REFERENCE_APP"
 

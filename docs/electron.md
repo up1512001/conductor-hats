@@ -50,10 +50,22 @@ global `~/.conductor/settings.toml` routing configuration are shared with the
 normal installation. Turning routing on or off changes that global setting.
 Hats saves preexisting executable overrides and restores them on uninstall,
 without undoing a later user edit. A preexisting custom /account command is
-left untouched. Only use the copy
-with accounts for which you have authorization. The copy needs its own login. Electron re-signing does not clear Keychain
-items, and the legacy reset-keychain command refuses Electron bundles. Use the
-application's normal sign-out control instead.
+left untouched. Only use the copy with accounts for which you have authorization.
+Isolated mode requires its own Conductor login. For the pinned ARM64 0.105.0
+native server, Hats verifies the original SHA-256 fingerprint and substitutes
+both encoded settings and secrets service prefixes with the separate
+`com.conductor.hat` namespace (a same-length identifier, distinct from the
+Tauri development namespace). The Electron app and data directory still use
+`com.conductor.app.hats`. Unknown native server versions fail closed rather
+than risk using production credentials. Shared mode retains the vendor's
+original signed native server and namespace instead.
+Electron re-signing does not clear, copy, unlock or change Keychain items.
+The legacy reset-keychain command refuses Electron bundles. If an older
+isolated beta asks for access to `com.conductor.app.production.settings`,
+deny the prompt, quit the copy, and rebuild with the corrected CLI using
+`hats repatch --isolated` (without `--keep-app`). Do not grant the copy access
+to stock credentials. The static namespace and signature tests do not replace
+real signed-in desktop and Keychain acceptance testing.
 
 ### Existing workspaces: experimental shared mode
 
@@ -117,7 +129,15 @@ Hats recalculates hashes for edited ASAR files and the archive header,
 re-signs the Electron bundle and helpers while preserving entitlements, and
 stages replacement before swapping the copy into place. A failed verification
 does not replace the existing copy. The result is ad-hoc signed, not vendor
-notarized. Back up the development copy before experimenting.
+notarized. The local Electron app and its helper apps retain hardened runtime
+but need the library-validation exception because ad-hoc signatures lack a
+Team ID (macOS 27 can otherwise abort at launch despite valid signatures).
+This relaxes library-loading protection only for the modified copy, not the
+original app or the operating system. Verification checks the exception and
+the original JIT entitlement. Back up the development copy before experimenting.
+The native CI job targets GitHub's Apple Silicon xcode-27 image and checks the
+macOS 27 major version explicitly. Signed-in desktop and Keychain acceptance
+on a real user account remain necessary.
 
 `hats revert` restores its isolated frontend, `hats repatch` rebuilds it from
 the current production release, and `hats assets` reads renderer assets.

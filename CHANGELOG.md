@@ -8,6 +8,12 @@ Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+- Fix ad-hoc Electron launch signatures for macOS 27 while preserving hardened
+  runtime and existing entitlements.
+- Isolate both compiled native Keychain service namespaces in the pinned
+  Electron development copy. Refuse old or unknown layouts without changing
+  existing Keychain entries; shared mode retains the original vendor backend.
+
 ## 0.8.0-beta
 
 **Apple Silicon beta.** Validated against Conductor 0.105.0. The isolated

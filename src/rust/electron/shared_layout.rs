@@ -12,7 +12,7 @@ use super::archive::sha256;
 
 pub(super) const MARKER: &str = "const __hatsSharedData = true;";
 const ASAR_HASH: &str = "4c77bdf80cf70cebcd5e2331fceb8e4672fdc13e4405bae28fa4fc09bb22208b";
-const NATIVE_HASH: &str = "2966b389a4fc1e396da677082cf196cdd42008e724fe896fe25dd11269b2687e";
+const NATIVE_HASH: &str = super::native_keychain::VENDOR_HASH;
 const PATHS: &str =
     "var paths = resolveAppPaths({ identifier: identity.identifier, resourceDir });";
 const MKDIR: &str = "__hatsCopyFs.mkdirSync(paths.appData, { recursive: true, mode: 0o700 });";

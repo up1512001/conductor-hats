@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use super::{identity, mode, open_checked, save, shared_layout, MAIN};
+use super::{identity, mode, native_keychain, open_checked, save, shared_layout, MAIN};
 use crate::{devapp, sign};
 
 struct Stage(PathBuf, std::cell::Cell<bool>);
@@ -200,6 +200,9 @@ fn build_inner(opts: &devapp::Options, with_panel: bool) -> Result<(), String> {
         None
     };
     save(&staged, &archive)?;
+    if !shared {
+        native_keychain::rewrite(&staged)?;
+    }
     sign::resign_electron_bundle(&staged, shared)?;
     let checked = open_checked(&staged)?;
     checked.verify(MAIN)?;

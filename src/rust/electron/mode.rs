@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use super::{identity, is_app, open_checked, shared_layout, MAIN};
+use super::{identity, is_app, native_keychain, open_checked, shared_layout, MAIN};
 
 pub const SHARED_META: &str = "<meta name=\"hats-data-mode\" content=\"shared\">";
 
@@ -34,6 +34,8 @@ pub(super) fn verify(app: &Path, main: &str) -> Result<DataMode, String> {
     let mode = from_main(main);
     if mode == DataMode::Shared {
         shared_layout::verify_native(app, main)?;
+    } else {
+        native_keychain::verify(app)?;
     }
     Ok(mode)
 }
