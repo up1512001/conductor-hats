@@ -78,7 +78,9 @@ Zero findings is the bar in each: clippy runs with `-D warnings`, and shellcheck
 exits non-zero on info-level notes too.
 
 Conductor is macOS only. `.github/workflows/electron-inspect.yml` runs portable
-checks on Linux and requires them to pass before macOS 15 ARM64 native tests.
+checks on Linux and requires them to pass before native tests on the current
+GitHub-hosted macOS ARM64 image (`macos-latest`). The native job verifies its
+architecture before building or testing; Intel is not a release target.
 Feature branches are validated by their pull request rather than a duplicate
 push workflow in the fork. Use the manual Electron compatibility workflow to
 validate a branch without a pull request. The same full validation remains

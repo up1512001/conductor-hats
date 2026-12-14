@@ -72,9 +72,13 @@ jobs:
 
   checks:
     needs: portable
-    runs-on: macos-15
+    runs-on: macos-latest
     timeout-minutes: 20
     steps:
+      - name: Verify Apple Silicon runner
+        run: |
+          sw_vers
+          test "$(uname -m)" = arm64
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with:
