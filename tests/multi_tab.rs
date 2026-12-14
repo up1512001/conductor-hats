@@ -183,6 +183,11 @@ fn checkout_ownership_resolves_a_workspace_without_a_root_path() {
     let ws = fixture(&s, &db);
     let statement = format!(
         "update workspaces set workspace_path=null; \
+         alter table workspaces add column directory_name text default 'ws-a'; \
+         alter table sessions add column unread_count integer default 0; \
+         alter table sessions add column title text default 'Test chat'; \
+         alter table sessions add column context_used_percent real default 0; \
+         alter table sessions add column updated_at text default '2026-12-14'; \
          create table workspace_checkouts(workspace_id text,path text); \
          insert into workspace_checkouts values('cloud-ws','{}')",
         ws.replace('\'', "''")
@@ -196,6 +201,30 @@ fn checkout_ownership_resolves_a_workspace_without_a_root_path() {
             .trim(),
         "claude-router-id"
     );
+    assert_eq!(
+        s.hats_env(&["resolve", "local-ws"], &env).ok().stdout.trim(),
+        ws
+    );
+    s.hats_env(&["workspaces"], &env).ok().says("ws-a");
+    let listed = s.hats_env(&["chats", "--json"], &env).ok().json();
+    assert!(listed.as_array().unwrap().iter().any(|chat| {
+        chat["session"] == "claude-tab" && chat["path"] == ws.as_str()
+    }));
+    sql(
+        &db,
+        "insert into workspace_checkouts values('local-ws','/tmp/second-checkout')",
+    );
+    assert!(
+        s.hats_env(&["resolve", "local-ws"], &env)
+            .ok()
+            .stdout
+            .trim()
+            .is_empty()
+    );
+    let listed = s.hats_env(&["chats", "--json"], &env).ok().json();
+    assert!(listed.as_array().unwrap().iter().any(|chat| {
+        chat["session"] == "claude-tab" && chat["path"] == ""
+    }));
 }
 
 #[test]

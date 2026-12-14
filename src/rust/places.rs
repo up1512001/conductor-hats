@@ -13,8 +13,8 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const WORKSPACES: &str = "select workspace_path from workspaces \
-     where workspace_path is not null and state != 'archived'";
+const WORKSPACES: &str = "select hats_path from hats_paths \
+     where hats_path is not null and state != 'archived'";
 const REPOS: &str = "select root_path from repos where root_path is not null";
 
 /// Ids come from the frontend, so they are checked before being put in a query
@@ -219,7 +219,7 @@ pub fn resolve(kind: &str, id: &str) -> Result<(), String> {
         return Err(format!("not an id: {id}"));
     }
     let sql = match kind {
-        "resolve" => format!("select workspace_path from hats_workspaces where hats_id = (select workspace_id from hats_workspace_links where source_id = '{id}')"),
+        "resolve" => format!("select hats_path from hats_paths where hats_id = (select workspace_id from hats_workspace_links where source_id = '{id}')"),
         "resolve-repo" => format!("select root_path from repos where id = '{id}'"),
         "resolve-project" => format!("select root_path from hats_groups where id = '{id}'"),
         other => return Err(format!("unknown lookup '{other}'")),

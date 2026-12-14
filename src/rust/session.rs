@@ -252,7 +252,7 @@ pub fn target(agent: &str, dir: &Path, arg: Option<&String>) -> Result<String, S
 pub fn print_workspace(chat: &str) -> Result<(), String> {
     let chat = id::session(chat).ok_or("that is not a session id")?;
     let sql = format!(
-        "select w.workspace_path from hats_sessions s join hats_workspaces w on w.hats_id = s.hats_workspace_id \
+        "select w.hats_path from hats_sessions s join hats_paths w on w.hats_id = s.hats_workspace_id \
          where s.id = '{chat}' or s.claude_session_id = '{chat}'"
     );
     if let Some(path) = crate::places::rows(&sql)

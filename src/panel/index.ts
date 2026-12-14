@@ -61,14 +61,20 @@ function chatChanged(): void {
   invalidate();
   loadState(true)
     .then((state) => {
+      const current = fromToolbar();
+      const key = (current.workspace || "") + "/" + (current.session || "");
+      if (key !== now) {
+        shownFor = null;
+        return;
+      }
       refreshTriggers(state);
-      /* An open panel is describing the place that just changed underneath it. */
-      if (panel) {
+      /* Do not replace a composer or mobile view with a chat's state. */
+      if (panel && panel.anchor.id === "cma-toolbar-btn") {
         panel.state = state;
         redraw();
       }
     })
-    .catch(() => {})
+    .catch(() => { shownFor = null; })
     .then(() => {
       reading = false;
     });
