@@ -15,6 +15,14 @@ ROOT="${CONDUCTOR_ACCOUNTS_ROOT:-$HOME/.conductor-accounts}"
 SRC="$ROOT/src"
 BINDIR="${CONDUCTOR_HATS_BINDIR:-$HOME/.local/bin}"
 VERSION="${CONDUCTOR_HATS_VERSION:-latest}"
+TMP=""
+LINK_DIR=""
+
+cleanup() {
+    if [ -n "$TMP" ]; then rm -rf "$TMP"; fi
+    if [ -n "$LINK_DIR" ]; then rm -rf "$LINK_DIR"; fi
+}
+trap cleanup EXIT
 
 say() { printf '%s\n' "$*"; }
 die() { printf 'install: %s\n' "$*" >&2; exit 1; }
@@ -53,7 +61,6 @@ fetch_release() {
     command -v curl >/dev/null || die "curl not found"
     mkdir -p "$SRC"
     TMP=$(mktemp -d)
-    trap 'rm -rf "$TMP"' EXIT
 
     if [ "$VERSION" = latest ]; then
         BASE="https://github.com/$REPO/releases/latest/download"
@@ -99,11 +106,20 @@ fi
 
 [ -x "$PROJECT/hats" ] || chmod +x "$PROJECT/hats" 2>/dev/null || true
 
+mkdir -p "$BINDIR"
+BINDIR=$(cd "$BINDIR" && pwd -P)
+[ ! -d "$BINDIR/hats" ] || die "refusing to replace a directory at $BINDIR/hats"
+
 "$PROJECT/hats" install
 
-mkdir -p "$BINDIR"
-cp "$PROJECT/hats" "$BINDIR/hats"
-chmod +x "$BINDIR/hats"
+DEPLOYED_DIR=$(cd "$ROOT/bin" && pwd -P)
+if [ "$BINDIR" != "$DEPLOYED_DIR" ]; then
+    LINK_DIR=$(mktemp -d "$BINDIR/.hats-install.XXXXXX")
+    ln -s "$DEPLOYED_DIR/hats" "$LINK_DIR/hats"
+    mv -f "$LINK_DIR/hats" "$BINDIR/hats"
+    rmdir "$LINK_DIR"
+    LINK_DIR=""
+fi
 say ""
 say "hats -> $BINDIR/hats"
 case ":$PATH:" in
@@ -129,4 +145,5 @@ say ""
 say "  hats use work"
 say "  hats status"
 say ""
+say "Update the CLI:  hats update [--version VERSION]"
 say "Undo everything:  hats uninstall"

@@ -1,5 +1,6 @@
 //! Resolve an explicit GitHub release and verify the ARM64 binary before use.
 
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
@@ -51,6 +52,8 @@ fn curl(limit: u64) -> Command {
         "=https",
         "--proto-redir",
         "=https",
+        "--retry",
+        "2",
         "--connect-timeout",
         "10",
         "--max-time",
@@ -63,7 +66,7 @@ fn curl(limit: u64) -> Command {
 
 fn select(release: Release, request: &Request) -> Result<Version, String> {
     let version = Version::parse(&release.tag_name)?;
-    if release.tag_name != version.tag || release.draft {
+    if release.tag_name != version.tag || release.draft || release.prerelease != version.prerelease {
         return Err("release is a draft or has an unsupported version tag".into());
     }
     match request {
@@ -98,10 +101,13 @@ pub(super) fn resolve(repo: &str, request: &Request) -> Result<Version, String> 
     };
     let url = format!("https://api.github.com/{endpoint}");
     let data = output(curl(1024 * 1024).arg(&url)).or_else(|_| {
-        output(Command::new("gh").args(["api", &endpoint])).map_err(|e| {
+        output(Command::new("gh").args(["api", "--hostname", "github.com", &endpoint])).map_err(|e| {
             format!("cannot read release metadata; check connection or gh auth login: {e}")
         })
     })?;
+    if data.stdout.len() > 1024 * 1024 {
+        return Err("release metadata exceeds the size limit".into());
+    }
     let release = serde_json::from_slice(&data.stdout)
         .map_err(|e| format!("invalid release metadata: {e}"))?;
     select(release, request)
@@ -109,6 +115,7 @@ pub(super) fn resolve(repo: &str, request: &Request) -> Result<Version, String> 
 
 fn fetch(repo: &str, tag: &str, dir: &Path) -> Result<(), String> {
     let base = format!("https://github.com/{repo}/releases/download/{tag}");
+    let gh_repo = format!("github.com/{repo}");
     for (name, limit) in [(ARCHIVE, MAX_ARCHIVE), (CHECKSUM, MAX_CHECKSUM)] {
         let path = dir.join(name);
         if output(
@@ -126,7 +133,7 @@ fn fetch(repo: &str, tag: &str, dir: &Path) -> Result<(), String> {
                         "download",
                         tag,
                         "--repo",
-                        repo,
+                        &gh_repo,
                         "--pattern",
                         ARCHIVE,
                         "--pattern",
@@ -193,9 +200,10 @@ pub(super) fn binary_version(path: &Path) -> Result<Version, String> {
         .file_name()
         .and_then(|s| s.to_str())
         .ok_or("invalid binary name")?;
+    let prefix = format!("{name} ");
     let version = text
         .trim()
-        .strip_prefix(&format!("{name} "))
+        .strip_prefix(prefix.as_str())
         .ok_or("binary did not report a Hats version")?;
     Version::parse(version)
 }
@@ -209,26 +217,40 @@ pub(super) fn unpack_verified(
 
     verify_checksum(archive)?;
     let binary = dir.join("hats");
-    let file = std::fs::OpenOptions::new()
+    let mut file = std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
         .mode(0o700)
         .open(&binary)
         .map_err(|e| e.to_string())?;
-    let result = Command::new("/usr/bin/tar")
+    let mut child = Command::new("/usr/bin/tar")
         .arg("-xOf")
         .arg(archive)
         .arg(MEMBER)
-        .stdout(Stdio::from(file))
-        .output()
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
         .map_err(|e| e.to_string())?;
-    if !result.status.success() {
+    let stdout = child.stdout.take().ok_or("missing tar output")?;
+    let copied = std::io::copy(&mut stdout.take(MAX_ARCHIVE + 1), &mut file);
+    if !matches!(&copied, Ok(n) if *n <= MAX_ARCHIVE) {
+        let _ = child.kill();
+    }
+    let status = child.wait().map_err(|e| e.to_string())?;
+    if copied.map_err(|e| e.to_string())? > MAX_ARCHIVE {
+        return Err("extracted Hats binary exceeds the size limit".into());
+    }
+    if !status.success() {
         return Err("release archive does not contain the Hats binary".into());
     }
+    file.sync_all().map_err(|e| e.to_string())?;
+    drop(file);
     checked_size(&binary, MAX_ARCHIVE)?;
     let macho = crate::macho::MachO::open(&binary)?;
-    if macho.data.get(4..8) != Some(&[0x0c, 0x00, 0x00, 0x01]) {
-        return Err("downloaded Hats binary is not ARM64".into());
+    if macho.data.get(4..8) != Some([0x0c, 0, 0, 1].as_slice())
+        || macho.data.get(12..16) != Some([2, 0, 0, 0].as_slice())
+    {
+        return Err("downloaded Hats binary is not an ARM64 executable".into());
     }
     std::fs::set_permissions(&binary, std::fs::Permissions::from_mode(0o755))
         .map_err(|e| e.to_string())?;

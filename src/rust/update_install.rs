@@ -170,6 +170,15 @@ pub(super) fn replace(
     if paths != targets()?.as_slice() {
         return Err("installation paths changed during download; retry the update".into());
     }
+    apply(source, paths, target, request)
+}
+
+fn apply(
+    source: &Path,
+    paths: &[PathBuf],
+    target: &Version,
+    request: &Request,
+) -> Result<bool, String> {
     let wanted = fs::read(source).map_err(|e| e.to_string())?;
     let mut changed = false;
     for path in paths {
@@ -255,8 +264,11 @@ mod tests {
         let archive = PathBuf::from(std::env::var_os("HATS_UPDATE_TEST_ARCHIVE").unwrap());
         let version = Version::parse(env!("CARGO_PKG_VERSION")).unwrap();
         let binary = release::unpack_verified(&archive, &version, dir.path()).unwrap();
-        replace_files(&binary, &[a.clone(), b.clone()]).unwrap();
+        let paths = [a.clone(), b.clone()];
+        let exact = Request::Exact(Version::parse(env!("CARGO_PKG_VERSION")).unwrap());
+        assert!(apply(&binary, &paths, &version, &exact).unwrap());
         assert_eq!(release::binary_version(&a).unwrap(), version);
         assert_eq!(release::binary_version(&b).unwrap(), version);
+        assert!(!apply(&binary, &paths, &version, &exact).unwrap());
     }
 }

@@ -118,6 +118,8 @@ jobs:
           printf '%s\n' 'unrelated = "keep"' > "$CONDUCTOR_ACCT_SETTINGS_FILE"
           (cd "$PACKAGE" && ./install.sh)
           test "$("$OUT/bin/hats" version)" = "$(target/release/hats version)"
+          test -L "$OUT/bin/hats"
+          test "$("$OUT/bin/hats" version)" = "$("$OUT/accounts/bin/hats" version)"
           test -f "$OUT/commands/account.md"
           mkdir -p "$OUT/accounts/claude/existing"
           (cd "$PACKAGE" && ./install.sh)

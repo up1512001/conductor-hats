@@ -59,7 +59,8 @@ The default selects the latest stable GitHub release and refuses an implicit
 downgrade. Exact versions accept the optional `v` prefix and include published
 prereleases and older versions. The updater requires both ARM64 release assets,
 checks the archive checksum and binary architecture and version, then stages
-replacement of the installed CLI and router binary. It does not run downloaded
+replacement of the deployed binary and any older separate CLI copy. New installs
+link the CLI to the deployed binary. It does not run downloaded
 installer scripts, enable routing, change credentials or patch Conductor.
 
 Use the installed CLI, not a source-checkout binary. The standard paths are
@@ -70,8 +71,13 @@ private releases can use an authenticated GitHub CLI. If the updater does not
 recognize an older installation layout, reinstall from a verified archive.
 
 After updating, restart the mobile listener and repatch the copy separately.
-Older Hats versions may not support Electron or the self-update command; do
-not repatch Electron with an incompatible release.
+Quit the copy and stop mobile access before updating, especially before an
+explicit downgrade. Older Hats versions may not support Electron or self-update;
+do not repatch Electron with an incompatible release. If an interruption leaves
+older separate CLI copies at different versions, select the intended exact
+release to repair them. A normal failed replacement restores the previous copies.
+The checksum is published by the same trusted GitHub release, not an independent
+publisher signature.
 
 ## Electron copy commands
 

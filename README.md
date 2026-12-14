@@ -94,10 +94,11 @@ and stock cannot run together; see [shared-mode safety](docs/electron.md).
 The `workspace-snapshot` command remains a read-only metadata inventory.
 Hats profiles and global routing settings are preserved.
 
-For beta testing, select the explicitly marked prerelease on GitHub instead of
-`releases/latest`. Download both the ARM64 archive and its checksum. The
-prerelease installer updates the Hats binary and global routing configuration;
-quit both apps and back up existing Hats configuration before installing.
+For beta testing, install the [v0.8.0-beta prerelease](https://github.com/up1512001/conductor-hats/releases/tag/v0.8.0-beta)
+once it is published, rather than `releases/latest`. Download the ARM64 archive
+and checksum and use the verified archive installation above. This is also the
+upgrade path from old Hats releases without `hats update`. Quit both Conductor
+apps and back up Hats configuration first; the bootstrap installer enables routing.
 
 **3. Inject the panel:**
 
@@ -182,12 +183,14 @@ hats version
 ```
 
 Updates verify the release tag, published SHA-256 checksum and ARM64 binary
-before replacing the installed CLI and router binary. Missing or invalid
+before replacing the installed binary. New installs use one deployed binary
+and a CLI symlink; updates also support older separate CLI copies. Missing or invalid
 release assets leave the installation unchanged. An explicit version may also
 downgrade; the default never silently downgrades a newer beta.
 
-Accounts, routes, settings and the Conductor app are not changed. Restart any
-running Hats mobile listener and quit the copy before using `hats repatch`
+Accounts, routes, settings and the Conductor app are not changed. Quit the copy
+and stop any running Hats mobile listener before updating, especially when
+downgrading to a release without Electron support. Use `hats repatch`
 to refresh its embedded panel. Only repatch with a Hats release that supports
 your Conductor version. For custom installations, set `CONDUCTOR_HATS_BINDIR`
 to the original installation directory.

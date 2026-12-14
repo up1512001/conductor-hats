@@ -39,6 +39,23 @@ fn exact_version_accepts_beta_but_not_another_tag_or_draft() {
     let mut draft = fixture("v0.8.0-beta", true, true);
     draft.draft = true;
     assert!(select(draft, &request).is_err());
+    assert!(select(fixture("v0.8.0-beta", false, true), &request).is_err());
+}
+
+#[test]
+fn rejects_missing_duplicate_and_oversized_assets() {
+    let mut release = fixture("v0.8.0", false, true);
+    release.assets.pop();
+    assert!(select(release, &Request::Latest).is_err());
+    let mut release = fixture("v0.8.0", false, true);
+    release.assets.push(Asset {
+        name: ARCHIVE.into(),
+        size: 1,
+    });
+    assert!(select(release, &Request::Latest).is_err());
+    let mut release = fixture("v0.8.0", false, true);
+    release.assets[0].size = MAX_ARCHIVE + 1;
+    assert!(select(release, &Request::Latest).is_err());
 }
 
 #[test]

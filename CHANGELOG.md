@@ -38,6 +38,8 @@ authenticated desktop and phone acceptance are still required.
 - Add verified CLI updates with `hats update` (latest stable) and
   `hats update --version VERSION` (exact release), including explicit beta
   selection and downgrades. Preserve accounts, routes and routing settings.
+- Use one deployed executable and a CLI symlink for new installs, retaining
+  update support for older two-binary installations.
 - Distribute the ARM64 CLI, installer and documentation only; patch a local
   Conductor installation rather than shipping a vendor application bundle.
 - Document beta installation, data modes, migration and mobile pairing limitations.
