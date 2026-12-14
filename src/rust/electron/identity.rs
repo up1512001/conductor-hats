@@ -100,7 +100,10 @@ mod tests {
         assert!(patched.contains("isSymbolicLink()"));
         assert!(verify(&patched).is_ok());
         let legacy = patched.replace(
-            &format!("const __hatsRunnerVersion = {:?};", super::super::runner::VERSION),
+            &format!(
+                "const __hatsRunnerVersion = {:?};",
+                super::super::runner::VERSION
+            ),
             "",
         );
         assert!(verify(&legacy).is_ok());
