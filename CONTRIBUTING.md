@@ -102,7 +102,11 @@ full compatibility workflow, then publishes the exact tested ARM64 archive.
 It contains `hats`, `install.sh`, `commands/`, `docs/`, README, license and
 changelog, with a separate SHA-256 checksum and `sha256.sum`. No vendor or patched
 app bundle is redistributed. Prerelease tags publish as prereleases without
-replacing the latest stable release. Manual workflow dispatch is validation
+replacing the latest stable release. You can also create the tag and publish a
+release with the matching prerelease status in the GitHub UI; CI attaches the
+verified assets to that release and preserves its notes. Existing assets must
+match the verified bytes; the workflow never overwrites them. A draft or
+mismatched release channel is rejected. Manual workflow dispatch is validation
 only. To prepare a new version use `cargo run --example set-version -- VERSION`.
 
 Then check the artifact rather than the workflow, because v0.3.0 shipped without

@@ -71,11 +71,47 @@ jobs:
           ' CHANGELOG.md > release-notes.md
           test -s release-notes.md
           FLAGS=()
+          EXPECTED_PRERELEASE=false
           if [[ "$CHANNEL" == prerelease ]]; then
             FLAGS+=(--prerelease --latest=false)
+            EXPECTED_PRERELEASE=true
           fi
-          gh release create "$TAG" --verify-tag \
-            --repo "$GITHUB_REPOSITORY" --title "$TAG" \
-            --notes-file release-notes.md "${FLAGS[@]}" \
-            dist/hats-aarch64-apple-darwin.tar.gz \
-            dist/hats-aarch64-apple-darwin.tar.gz.sha256 dist/sha256.sum
+          ASSETS=(
+            dist/hats-aarch64-apple-darwin.tar.gz
+            dist/hats-aarch64-apple-darwin.tar.gz.sha256
+            dist/sha256.sum
+          )
+          if RELEASE="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" \
+            --json isDraft,isPrerelease,assets)"; then
+            # Preserve a release already published through the GitHub UI.
+            # Never change its channel or overwrite an existing asset.
+            if ! jq -e --argjson expected "$EXPECTED_PRERELEASE" \
+              '.isDraft == false and .isPrerelease == $expected' <<< "$RELEASE" >/dev/null; then
+              echo "Existing release has an unexpected draft or prerelease status" >&2
+              exit 1
+            fi
+            SCRATCH="$(mktemp -d)"
+            trap 'rm -rf "$SCRATCH"' EXIT
+            MISSING=()
+            for asset in "${ASSETS[@]}"; do
+              name="$(basename "$asset")"
+              if jq -e --arg name "$name" \
+                'any(.assets[]; .name == $name)' <<< "$RELEASE" >/dev/null; then
+                gh release download "$TAG" --repo "$GITHUB_REPOSITORY" \
+                  --pattern "$name" --dir "$SCRATCH"
+                if ! cmp -s "$asset" "$SCRATCH/$name"; then
+                  echo "Refusing to overwrite different release asset: $name" >&2
+                  exit 1
+                fi
+              else
+                MISSING+=("$asset")
+              fi
+            done
+            if (( ${#MISSING[@]} > 0 )); then
+              gh release upload "$TAG" "${MISSING[@]}" --repo "$GITHUB_REPOSITORY"
+            fi
+          else
+            gh release create "$TAG" --verify-tag \
+              --repo "$GITHUB_REPOSITORY" --title "$TAG" \
+              --notes-file release-notes.md "${FLAGS[@]}" "${ASSETS[@]}"
+          fi
