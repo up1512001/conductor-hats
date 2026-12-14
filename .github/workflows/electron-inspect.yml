@@ -2,7 +2,7 @@ name: Electron compatibility
 
 on:
   push:
-    branches: [ main, feat/electron-compatibility ]
+    branches: [ main ]
   pull_request:
     paths:
       - 'src/rust/**'

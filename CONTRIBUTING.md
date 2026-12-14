@@ -79,8 +79,11 @@ exits non-zero on info-level notes too.
 
 Conductor is macOS only. `.github/workflows/electron-inspect.yml` runs portable
 checks on Linux and requires them to pass before macOS 15 ARM64 native tests.
-The legacy `.github/workflows/ci.yml` also runs on macOS. Linux is a CI host,
-not a supported distribution target.
+Feature branches are validated by their pull request rather than a duplicate
+push workflow in the fork. Use the manual Electron compatibility workflow to
+validate a branch without a pull request. The same full validation remains
+mandatory for release publication. The legacy `.github/workflows/ci.yml` also
+runs on macOS. Linux is a CI host, not a supported distribution target.
 
 ## Cutting a release
 
