@@ -40,7 +40,7 @@ jobs:
       - name: Lint shell scripts
         run: |
           shellcheck -x --source-path=SCRIPTDIR install.sh
-          shellcheck tools/electron-native-check.sh tools/package-release.sh tools/release-version.sh
+          shellcheck tools/electron-native-check.sh tools/package-release.sh tools/release-version.sh tools/release-version-test.sh
       - name: Build and check the panel
         run: |
           pnpm install --frozen-lockfile
@@ -61,6 +61,7 @@ jobs:
           "$RUNNER_TEMP/hats-hygiene"
           rustc --edition=2021 examples/set-version.rs -o "$RUNNER_TEMP/hats-set-version"
           "$RUNNER_TEMP/hats-set-version" --check
+          bash tools/release-version-test.sh
   test:
     runs-on: xcode-27
     timeout-minutes: 20

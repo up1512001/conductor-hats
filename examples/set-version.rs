@@ -175,6 +175,14 @@ fn set(new: &str) -> Result<(), String> {
     if notes.lines().any(|line| line == format!("## {new}")) {
         return Err(format!("changelog already contains release {new}"));
     }
+    let unreleased = notes
+        .split_once("## Unreleased\n")
+        .map(|(_, rest)| rest.split("\n## ").next().unwrap_or_default().trim());
+    let new_heading = if unreleased == Some("") {
+        format!("## {new}\n\nTagged release of the current source.")
+    } else {
+        format!("## {new}")
+    };
     let lock_path = root().join("Cargo.lock");
     let lock = std::fs::read_to_string(&lock_path).map_err(|e| e.to_string())?;
     let before = format!("name = \"hats\"\nversion = \"{current}\"");
@@ -194,13 +202,12 @@ fn set(new: &str) -> Result<(), String> {
         )?;
     }
 
-    std::fs::write(&lock_path, lock.replacen(&before, &after, 1))
-        .map_err(|e| e.to_string())?;
+    std::fs::write(&lock_path, lock.replacen(&before, &after, 1)).map_err(|e| e.to_string())?;
     if notes.lines().any(|line| line == "## Unreleased") {
         rewrite(
             &changelog_path,
             |line| line == "## Unreleased",
-            &format!("## {new}"),
+            &new_heading,
         )?;
     } else {
         let first_release = notes
