@@ -50,7 +50,13 @@ fn workspace_owners(dir: &Path) -> Vec<(PathBuf, String, String)> {
     }
     let mut found = Vec::new();
     for db in places::databases() {
-        for row in places::query(&db, WORKSPACES) {
+        let mut rows = places::query(&db, WORKSPACES);
+        rows.extend(places::query(
+            &db,
+            "select json_array(w.hats_id,c.path,coalesce(w.active_session_id,'')) \
+             from hats_checkouts c join hats_workspaces w on w.hats_id=c.hats_id",
+        ));
+        for row in rows {
             let Ok([workspace, path, active]) = serde_json::from_str::<[String; 3]>(&row) else {
                 continue;
             };
@@ -60,7 +66,10 @@ fn workspace_owners(dir: &Path) -> Vec<(PathBuf, String, String)> {
                 && root != Path::new("/")
                 && dir.starts_with(&root)
             {
-                found.push((db.clone(), workspace, active));
+                let owner = (db.clone(), workspace, active);
+                if !found.contains(&owner) {
+                    found.push(owner);
+                }
             }
         }
     }
@@ -108,6 +117,21 @@ pub(crate) fn lookup(agent: &str, dir: &Path) -> Lookup {
 /// Map the UI ID to the actual resumed agent ID. Unknown IDs are retained for
 /// legacy callers with no session metadata.
 pub(crate) fn named(agent: &str, session: &str) -> Result<Option<String>, String> {
+    let found = canonical(agent, session)?;
+    if found.is_none()
+        && crate::electron::copy_database().is_some()
+        && places::databases()
+            .iter()
+            .any(|db| columns(db).iter().any(|col| col == "id"))
+    {
+        return Err("no such session in the selected Conductor database".into());
+    }
+    Ok(found)
+}
+
+/// Existing aliases are resolved at agent launch too. New sessions may not
+/// have a database row yet, so a missing row is not itself a launch error.
+pub(crate) fn canonical(agent: &str, session: &str) -> Result<Option<String>, String> {
     let session = id::session(session).ok_or("invalid session id")?;
     let sql = format!(
         "select json_array(id, coalesce(nullif(claude_session_id,''),id), \
@@ -126,7 +150,10 @@ pub(crate) fn named(agent: &str, session: &str) -> Result<Option<String>, String
             if row[2] != agent {
                 return Err(format!("that tab belongs to {}, not {agent}", row[2]));
             }
-            if db.parent().and_then(Path::file_name).and_then(|s| s.to_str())
+            if db
+                .parent()
+                .and_then(Path::file_name)
+                .and_then(|s| s.to_str())
                 == Some("com.conductor.app.hats")
                 && !crate::electron::isolated_scope()
             {

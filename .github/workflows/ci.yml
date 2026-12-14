@@ -46,7 +46,7 @@ jobs:
           pnpm typecheck
           pnpm build
           pnpm verify
-          node --test tools/project-route.test.mjs tools/electron-scope.test.mjs
+          node --test tools/project-route.test.mjs tools/electron-scope.test.mjs tools/multi-tab.test.mjs
       - name: Rust formatting
         run: cargo fmt --all -- --check
       - name: Test native namespace layout without macOS

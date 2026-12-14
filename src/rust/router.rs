@@ -47,7 +47,11 @@ pub fn run(agent: &str, args: Vec<String>) -> ! {
 
     let decision = catch_unwind(AssertUnwindSafe(|| {
         let dir = paths::workspace_dir();
-        let session = paths::session_id(&args);
+        let session = paths::session_id(&args).and_then(|id| {
+            crate::chat_target::canonical(agent, &id)
+                .ok()
+                .map(|named| named.unwrap_or(id))
+        });
         let profile = resolve::decide(agent, &dir, session.as_deref(), env_bound);
         let binary = resolve::agent_binary(agent);
         (profile, binary, session)

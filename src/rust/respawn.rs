@@ -217,7 +217,11 @@ pub fn move_workspace(agent: &str, profile: &str, dir: &std::path::Path) -> usiz
         if same(&run.config, &want) {
             continue;
         }
-        match crate::session::pinned(agent, &run.session) {
+        let Ok(named) = crate::chat_target::canonical(agent, &run.session) else {
+            continue;
+        };
+        let session = named.as_deref().unwrap_or(&run.session);
+        match crate::session::pinned(agent, session) {
             Some(other) if other != profile => continue,
             _ => {}
         }

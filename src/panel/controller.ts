@@ -95,7 +95,7 @@ export function togglePanel(anchor: HTMLElement): void {
 
   if (mobile) return;
 
-  loadState(false, anchor.id === "cma-chip" ? "repository" : "workspace")
+  loadState(true, anchor.id === "cma-chip" ? "repository" : "workspace")
     .then((state) => {
       /* Closed, or reopened against another trigger, while this was in flight. */
       if (!panel || panel.el !== node) return;

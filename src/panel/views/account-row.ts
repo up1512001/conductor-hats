@@ -5,7 +5,7 @@ import { AGENT_LABEL, cap, el, note, effective } from "../dom.js";
 import { dialog } from "../dialog.js";
 import { icon } from "../icons.js";
 import { maskEmail } from "../mask.js";
-import { applyAccount } from "../state.js";
+import { applyAccount, canChoose } from "../state.js";
 import type { Account, PanelState, Provider } from "../state.js";
 import { panel, reload } from "../store.js";
 import { signInForm } from "./sign-in.js";
@@ -48,10 +48,10 @@ export function accountSlot(
   /* With no place identified there is no chat either: `hats json` was asked
    * without a path, so anything it reported came from the shell's directory
    * rather than from the window. Pinning on that would pin some other chat. */
-  if (state.target.kind === "none") {
+  if (!canChoose(state, provider.agent)) {
     row.setAttribute("aria-disabled", "true");
     card.setAttribute("aria-disabled", "true");
-    card.title = "Open a workspace, or the New Workspace dialog, to pick an account";
+    card.title = "Select a matching chat tab or the New Workspace composer to pick an account";
   } else {
     card.addEventListener("click", () => {
       applyAccount(state, provider.agent, account.name)

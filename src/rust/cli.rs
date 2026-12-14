@@ -208,7 +208,9 @@ pub fn run(cmd: &str, rest: &[String]) -> Result<(), String> {
                 session::Current::Chat(s) => println!("{s}"),
                 session::Current::Idle => println!("(no chat active or identifiable for {agent})"),
                 session::Current::Ambiguous(n) => {
-                    println!("(ambiguous: {n} possible chats or workspace owners; pass a session ID)")
+                    println!(
+                        "(ambiguous: {n} possible chats or workspace owners; pass a session ID)"
+                    )
                 }
             }
             Ok(())

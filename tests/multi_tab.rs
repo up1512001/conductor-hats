@@ -51,11 +51,17 @@ fn requested_claude_tab_resolves_even_when_workspace_pointer_names_codex() {
         ("CONDUCTOR_WORKSPACE_PATH", &ws),
     ];
     assert_eq!(
-        s.hats_env(&["session", &ws, "claude"], &env).ok().stdout.trim(),
+        s.hats_env(&["session", &ws, "claude"], &env)
+            .ok()
+            .stdout
+            .trim(),
         "claude-router-id"
     );
     assert_eq!(
-        s.hats_env(&["session", &ws, "codex"], &env).ok().stdout.trim(),
+        s.hats_env(&["session", &ws, "codex"], &env)
+            .ok()
+            .stdout
+            .trim(),
         "codex-tab"
     );
     s.hats_env(&["pin", "work2"], &env).ok();
@@ -71,7 +77,10 @@ fn two_claude_tabs_require_a_named_tab_and_resolve_its_router_alias() {
     let s = Sandbox::new();
     let db = s.path("tabs.db");
     let ws = fixture(&s, &db);
-    sql(&db, "insert into sessions values('second-tab','cloud-ws',null,'claude',0,null,'idle')");
+    sql(
+        &db,
+        "insert into sessions values('second-tab','cloud-ws',null,'claude',0,null,'idle')",
+    );
     s.profile("claude", "work2");
     let env = [
         ("CONDUCTOR_DB", db.to_str().unwrap()),
@@ -95,6 +104,15 @@ fn two_claude_tabs_require_a_named_tab_and_resolve_its_router_alias() {
     let json = s.hats_env(&["json", &ws, "claude-tab"], &env).ok().json();
     assert_eq!(json["providers"][0]["session"], "claude-router-id");
     assert_eq!(json["providers"][1]["session"], "");
+    let routed = s.route_env("claude", "ws-a", &["--session-id=claude-tab"], &env);
+    assert!(routed.ends_with("/claude/work2"));
+    assert_eq!(
+        s.read("accounts/sessions/claude/started/claude-router-id")
+            .trim(),
+        "work2"
+    );
+    s.hats_env(&["unpin", "claude", "claude-tab"], &env).ok();
+    assert!(!s.exists("accounts/sessions/claude/claude-router-id"));
 }
 
 #[test]
@@ -123,7 +141,9 @@ fn claude_transcripts_are_never_reported_as_codex_sessions() {
     let s = Sandbox::new();
     let ws = s.workspace("ws-a");
     s.transcript("ws-a", "claude-transcript");
-    s.hats(&["session", &ws, "claude"]).ok().says("claude-transcript");
+    s.hats(&["session", &ws, "claude"])
+        .ok()
+        .says("claude-transcript");
     s.hats(&["session", &ws, "codex"])
         .ok()
         .says("no chat")
@@ -149,8 +169,47 @@ fn same_workspace_in_two_copies_needs_a_scope_and_keeps_pins_separate() {
     let env = [env[0], ("CONDUCTOR_APP_DATA_DIR", data)];
     s.hats_env(&["pin", "work2", "claude"], &env).ok();
     assert_eq!(
-        s.read("accounts/sessions-electron/claude/claude-router-id").trim(),
+        s.read("accounts/sessions-electron/claude/claude-router-id")
+            .trim(),
         "work2"
     );
     assert!(!s.exists("accounts/sessions/claude/claude-router-id"));
+}
+
+#[test]
+fn checkout_ownership_resolves_a_workspace_without_a_root_path() {
+    let s = Sandbox::new();
+    let db = s.path("tabs.db");
+    let ws = fixture(&s, &db);
+    let statement = format!(
+        "update workspaces set workspace_path=null; \
+         create table workspace_checkouts(workspace_id text,path text); \
+         insert into workspace_checkouts values('cloud-ws','{}')",
+        ws.replace('\'', "''")
+    );
+    sql(&db, &statement);
+    let env = [("CONDUCTOR_DB", db.to_str().unwrap())];
+    assert_eq!(
+        s.hats_env(&["session", &ws, "claude"], &env)
+            .ok()
+            .stdout
+            .trim(),
+        "claude-router-id"
+    );
+}
+
+#[test]
+fn isolated_explicit_ids_must_exist_in_the_selected_database() {
+    let s = Sandbox::new();
+    let db = s.path("Library/Application Support/com.conductor.app.hats/conductor.db");
+    let ws = fixture(&s, &db);
+    s.profile("claude", "work2");
+    let env = [("CONDUCTOR_DB", db.to_str().unwrap())];
+    s.hats_env(&["pin", "work2", "claude", "missing-tab"], &env)
+        .failed()
+        .says("no such session");
+    let json = s.hats_env(&["json", &ws, "missing-tab"], &env).ok().json();
+    assert_eq!(json["providers"][0]["session"], "");
+    assert_eq!(json["providers"][1]["session"], "");
+    assert!(!s.exists("accounts/sessions-electron/claude/missing-tab"));
 }

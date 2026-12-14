@@ -131,8 +131,7 @@ pub fn prepare(db: &Path, sql: &str, mode: &str) -> Option<String> {
                  from main.workspace_checkouts c \
                  join hats_workspace_links l on l.source_id=c.workspace_id \
                  join hats_workspaces w on w.hats_id=l.workspace_id \
-                 where w.state != 'archived' and w.workspace_path is not null \
-                 and c.path is not null)"
+                 where w.state != 'archived' and c.path is not null)"
                     .into(),
             );
         } else {
