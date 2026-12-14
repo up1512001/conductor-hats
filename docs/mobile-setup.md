@@ -18,30 +18,22 @@ tunnel supplies the public hostname.
 
 ## Before you start
 
-- **macOS**, with Conductor installed
+- **Apple Silicon macOS**, with the supported Conductor release installed
 - **A domain on Cloudflare.** Free tier is enough. A named tunnel needs one; a
   Quick Tunnel gets a random hostname each run, which cannot supply the stable
   origin the browser cookie and the QR entry point are pinned to
 - **hats installed and on `PATH`**
 
-```sh
-git clone https://github.com/up1512001/conductor-hats
-cd conductor-hats
-pnpm install && pnpm build
-cargo build --release
-./target/release/hats install
-```
-
-`install` copies the binary to `~/.conductor-accounts/bin` and points
-Conductor's `claude_code_executable_path` at the router. Re-run it after every
-pull: the phone client and the server both live in this binary, and a stale copy
-is the single most common cause of confusing behaviour.
+Install the ARM64 Hats release following the [README](../README.md#getting-started).
+For Electron beta testing, select the explicit prerelease and verify its checksum.
+The CLI embeds the phone client and server; you do not need a source checkout
+or build toolchain. Reinstall the latest intended CLI before repatching.
 
 ## 1. Patch a Conductor copy
 
 Pairing is driven from a panel injected into Conductor, so you need a patched
-copy. **Never patch your real Conductor**; `hats patch` refuses it, and a
-re-signed copy loses the keychain items your real install depends on.
+copy. **Never patch your real Conductor**; Electron patching refuses the stock
+bundle. Use the isolated copy by default.
 
 ```sh
 hats dev-app          # builds Conductor Dev.app, a re-signed copy
@@ -49,11 +41,14 @@ hats patch --app "/Applications/Conductor Dev.app"
 hats verify --app "/Applications/Conductor Dev.app"
 ```
 
-`verify` should print ten `ok` lines. Patching clears that copy's keychain
-items, so **it starts signed out**. Open it and sign in before going further.
+`verify` must succeed. Electron verifies archive integrity, bundle identity,
+data mode and signature. The isolated copy needs its own Conductor login;
+Electron patching does not clear Keychain items. Open it and sign in before
+continuing. Real signed-in mobile behavior remains a beta acceptance check.
 
-Re-apply the patch after every Conductor release, and after every `pnpm build`
-that changes `src/panel/`.
+Use `hats repatch` after a supported Conductor update or Hats panel update.
+Shared mode is experimental: follow [electron.md](electron.md) first, and
+pair again whenever the shared native process restarts.
 
 ## 2. Put the domain on Cloudflare
 

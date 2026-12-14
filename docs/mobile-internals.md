@@ -26,10 +26,11 @@ keeps Conductor responsible for its own state transitions.
 
 ## One Conductor copy, never a merged view
 
-The release app and Conductor Dev can run together and maintain different
-databases. The hats queues, however, are shared under one accounts root. An
-unscoped command could therefore read a session from one copy and hand it to the
-panel injected into the other.
+The release app and an isolated Conductor Dev can run together with separate
+databases. Isolated Electron has separate message, control and new-chat queue
+roots under the shared Hats accounts root. Experimental shared mode uses the
+stock database and cannot run together with stock. Its pairing also records the
+patched native process identity and expires when that process is no longer valid.
 
 Pairing records the database belonging to the workspace that created the code.
 Every listener and queue command adopts that source before its first lookup:
@@ -302,10 +303,10 @@ After building, compare the exact release binary with both installed locations,
 then patch only `/Applications/Conductor Dev.app` and run `hats verify`.
 
 Never patch the real Conductor app. Repatch with `--no-launch` when the user owns
-runtime and visual QA. Re-signing the Dev copy clears its keychain items, so a
-repatch has a real sign-in cost and should not be repeated casually. Verification
-must cover the injected marker, clean bundle ending, boot guard, signature,
-`allow-jit`, rewritten identifier, and rewritten runtime.
+runtime and visual QA. Electron does not clear Keychain items; the isolated copy
+needs its own login. Legacy Tauri re-signing clears the copy's items. For Electron,
+verification covers ASAR integrity, the panel and guard, copy identity, data mode,
+and code signatures. See [electron.md](electron.md) for the signed-in checks.
 
 Two integration tests deliberately bind loopback listeners. When a test session
 forbids starting servers, compile them with the suite but skip their execution:

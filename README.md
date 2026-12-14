@@ -50,6 +50,11 @@ backup precautions, limitations and remaining acceptance checks.
 
 ## Getting started
 
+Hats is distributed as an ARM64 command-line binary with its installer, scripts
+and documentation, not as an `.app`, `.dmg` or modified Conductor download.
+The CLI creates and patches a copy of your existing local Conductor installation.
+Node, pnpm and Rust are not needed when installing a release.
+
 **1. Install.**
 
 ```sh
@@ -80,8 +85,8 @@ on:
 hats dev-app
 ```
 
-This produces `/Applications/Conductor Dev.app` with its own bundle identifier,
-database and login. Both apps can run at the same time in isolated mode.
+This creates `/Applications/Conductor Dev.app` locally with its own bundle
+identifier, database and login. Both apps can run at the same time in isolated mode.
 Existing Conductor workspaces are not imported into an isolated copy.
 To access the original live data, use the experimental `hats dev-app --shared`
 mode only after backing up your data and quitting both apps. The shared copy
@@ -176,8 +181,8 @@ all inside Conductor:
 | In the panel | What it does |
 |---|---|
 | Click a provider | Drills into that provider's accounts. Claude Code and Codex are listed separately, each showing its current account. |
-| Click an account | Routes this workspace to it. The tick moves in place and the panel stays open, so the change is visible rather than inferred. |
-| From the New Workspace chip | Binds the repository instead, so the workspace you are about to create starts on the account you picked. |
+| Click an account | Pins the open chat, or sets the workspace when no chat is open. The tick moves in place and the panel stays open. |
+| From the New Workspace chip | Selects the account for new workspaces without changing the repository binding. |
 | Add new account | Signs in without a terminal. Type a name, your browser opens at the OAuth URL, paste the code back into the panel. |
 | Sign out | Drops that account's credentials and nothing else, after a dialog that names the account and says what stays. |
 | Sign in, on a signed-out row | The same flow, with the profile already known. A signed-out row is never a dead end. |
@@ -227,14 +232,14 @@ deliberately. Addresses are masked wherever they render, as `fir**ast@ex**e.com`
 `hats list` in a terminal is where you read the real thing. See
 [docs/account-panel.md](docs/account-panel.md).
 
-It is not free. **Nothing outside the app can add UI to it.** Conductor's UI is
-compiled into a single Developer ID signed Mach-O with the hardened runtime, and
-every file in the bundle is covered by the code signature seal, so adding one
-file is enough to make macOS reject the app. The panel is therefore *injected
-into the compiled frontend* and the app is ad-hoc re-signed, which means:
+It is not free. The older Tauri frontend is embedded in a Mach-O executable;
+Electron stores it in an ASAR archive. Both are covered by code signatures.
+Hats injects the panel into a local copy, updates integrity metadata where
+required, and ad-hoc re-signs the copy, which means:
 
 - patch a copy, not your install: `hats dev-app`, then `hats patch`.
-  The patcher refuses `/Applications/Conductor.app` unless you pass `--i-know`.
+  Electron refuses to patch `/Applications/Conductor.app`, even with `--i-know`.
+  That override applies to legacy Tauri only.
 - every Conductor release ships a new bundle, so the patch has to be re-applied
   after each update.
 
@@ -259,13 +264,15 @@ This project modifies Conductor, so you should know exactly how, and it is all
 documented rather than implied.
 
 - The patch is applied to a **copy** built by `hats dev-app`, which carries its own
-  bundle identifier, database and keychain items. `hats patch` refuses
-  `/Applications/Conductor.app` unless someone passes `--i-know`.
+  bundle identifier. Isolated mode uses separate data; experimental shared mode
+  opens the original live database. Electron always refuses to patch the stock
+  bundle. The `--i-know` override is for legacy Tauri only.
 - **Nothing of yours is redistributed.** The release ships our binary and our
   scripts. The panel is injected on the user's own machine, against the Conductor
   they already installed.
-- The copy is ad-hoc re-signed, which costs it notarization and its keychain
-  access. That cost is stated plainly in the README and in
+- The copy is ad-hoc re-signed, which costs it vendor notarization. Electron
+  does not clear Keychain items; real sign-in acceptance is still required.
+  The legacy Tauri signing behavior is documented in
   [docs/patching-conductor.md](docs/patching-conductor.md), along with the fact
   that every Conductor release undoes the patch.
 - Routing itself uses only your documented settings,

@@ -5,6 +5,17 @@ archive. Hats detects that archive, uses its original desktop IPC bridge, and
 does not enable Node integration, remote debugging or a new privileged bridge.
 The Mach-O/Brotli patch path remains for older Tauri releases.
 
+## Install the CLI
+
+The release archive contains the ARM64 `hats` executable, installer, commands
+and documentation; it contains no Conductor `.app` or `.dmg`. Install Conductor
+separately and select the explicitly marked beta release from GitHub.
+Download the matching archive and separate checksum, verify with
+`shasum -a 256 -c hats-aarch64-apple-darwin.tar.gz.sha256`, extract and run
+`./install.sh` inside the extracted directory. This installs Hats and its routing
+configuration; it does not patch Conductor until you run the commands below.
+No Node or Rust installation is required for release users.
+
 ## Development copy
 
 Build from this checkout with pnpm 11 and Rust:
@@ -119,8 +130,11 @@ Apple Silicon only. It also tests installation and removal from the same
 packaging script used by the release workflow. Electron rebuilds verify the
 panel, archive and signature before replacing the old copy; backups are keyed
 by copy path and source version. The Electron panel
-scopes every CLI call to its own database, and its remote queue respects the
-paired copy even when a different Conductor installation is also running.
+scopes every CLI call to its own database. Isolated Electron has separate
+message, control and new-chat queues. In shared mode, mobile pairing belongs to
+the running patched native process, not just the stock database path; when it
+exits or the binding expires, pair again. Portable Linux CI checks must pass
+before macOS ARM64 native checks, and only the tested CLI archive is published.
 
 ## Feature verification
 

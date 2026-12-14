@@ -10,7 +10,8 @@ two traps that cost the most time, and the update path.
 src/panel/*.ts          the panel, one file per concern
 src/panel/styles/*.scss partials, one per group of elements
 src/panel/styles.scss   pulls the partials together
-src/panel/compat.ts     the boot guard, built separately
+src/panel/guard.ts      the boot guard, built separately
+src/panel/electron-guard.ts Electron-specific updater and sign-in guard
 dist/account-ui.js      the panel, generated and gitignored
 dist/boot-guard.js      the boot guard, same
 dist/mobile.js          the typed phone client, same
@@ -30,12 +31,11 @@ module loader and no second file to load, so each has to be one self-contained
 script. Bundling is what allows the source to be many small files instead of one
 unreadable one.
 
-There are two because they go to different places. The panel is appended to the
-chunk that draws the toolbar. The boot guard is prepended to the module
-index.html loads first, which is the only place early enough: injected into the
-panel's chunk it installs after Conductor has taken its own reference to `fetch`
-and never sees the request it exists to answer. See
-[blank-window.md](blank-window.md).
+The desktop panel and boot guard are separate scripts. Legacy Tauri injects them
+into compiled asset slots; Electron adds them to the ASAR frontend and loads the
+guard first from the HTML document. The Electron guard preserves the existing
+IPC bridge and minimum-version check. See [electron.md](electron.md) and the
+[legacy blank-window notes](blank-window.md).
 
 It is **not** minified. There is roughly 199 KB of headroom in the asset slot, so
 minifying saves nothing that matters, and readable output can be inspected in the
@@ -56,7 +56,9 @@ anyone should be able to rebuild exactly what was published.
 
 **No state of its own.** Every read is `hats json`, every write is
 `use`, `bind`, `logout` or `login-*`, run through Conductor's own
-`execute_shell_command` Tauri command. The panel, the CLI and `/account` cannot
+`execute_shell_command` on the existing Electron desktop bridge or legacy Tauri
+bridge. Electron commands explicitly scope the database and data mode. The
+panel, the CLI and `/account` cannot
 disagree, because only one of them owns anything.
 
 **It opens on press, and reads state sparingly.** Both were bugs first: the panel
@@ -91,13 +93,13 @@ every identifier. When an anchor does move, the control fails to appear rather
 than taking the app down, and the toolbar button falls back to floating at the
 top right so a missing anchor is visible rather than silent.
 
-**It knows where it is by matching the chrome against Conductor's database.**
-The webview runs an in-memory router, so `location` never carries a workspace
-id. `hats workspaces` and `repos` list every name and path from every
-`com.conductor*` database on the machine, and the panel matches the app chrome
-against them, longest name first so `rio-branch` cannot be beaten by a repo
-called `rio`. Globbing the databases matters: a patched copy keeps its own, and
-asking the real app about a workspace it has never heard of returns nothing.
+**It resolves workspaces against Conductor's database.** The Electron panel
+explicitly selects its own data source for CLI calls. Workspace and repository
+resolution uses the project-aware schema and requires a unique local match.
+The legacy Tauri panel matches the app chrome against workspace and repository
+names. An ambiguous or foreign workspace must not resolve to another app's
+database. The mobile bridge also checks its recorded pairing scope. See
+[electron.md](electron.md) for the database and routing details.
 
 ## Nothing moves once it is open
 
@@ -136,6 +138,10 @@ landed, and corrects by the difference.
 
 ## Cost of the patch
 
+The following compressed-asset measurements apply to legacy Tauri only.
+Electron instead patches the ASAR archive and updates its integrity metadata,
+then verifies the locally re-signed bundle.
+
 ```
 /assets/renderApp-CIIBeY95.js   2,148,637 compressed -> 8,597,308 bytes
 + 37 KB of UI                   -> 1,948,688 compressed
@@ -168,11 +174,11 @@ rebuilding it.
 Two steps in there exist because doing this by hand goes wrong in the same two
 ways every time.
 
-**The stale backup.** `hats` keeps a pristine copy of the binary and
-always patches from it, so patching twice is not a stack. That backup is keyed by
-app name, not by version, so after an update it holds the *previous* Conductor's
-binary, and patching a freshly rebuilt copy against it silently reinstates the
-old version. The script deletes it whenever it rebuilds.
+**The stale backup.** Electron keeps pristine ASAR backups keyed by copy path
+and source version and rejects stale or mismatched archives before patching.
+Replacement is staged and verified before the existing copy is swapped out.
+Legacy Tauri rebuilds retake the original binary backup so an older release
+cannot be restored over a newer bundle.
 
 **The leaked routing variable.** Launching the app with `open` from inside a
 routed agent session hands `CONDUCTOR_ACCOUNTS_ROUTING` to the app, which hands

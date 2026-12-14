@@ -28,6 +28,12 @@ a pairing from another Conductor copy rotates the browser session and restarts
 the loopback listener for that copy, so an open-source installation always binds
 to the user's own selected app and never to the developer's machine.
 
+For isolated Electron, message, control and new-chat queues are separated from
+stock/shared/legacy queues. Experimental shared mode binds mobile access to the
+original running patched native process, not just the database path. When that
+process exits or the binding expires, the listener stops or rejects access;
+pair again from Hats. A subsequent stock process must not inherit that pairing.
+
 That binding holds however the listener is started. The panel starts one with
 the app's database already selected; `hats serve` run by hand adopts the same
 recorded binding and prints which copy it is showing. Before any app is paired,

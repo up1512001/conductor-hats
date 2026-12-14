@@ -46,6 +46,25 @@ once. The panel never writes one. Reach for `use` for a workspace, `pin` for a
 chat, and `next` for the workspace you are about to create.
 
 
+## Electron copy commands
+
+```sh
+hats dev-app --isolated                  # default, local separate copy
+hats patch                              # inject into the copy
+hats verify                             # check archive, identity and signature
+hats repatch --no-launch                # rebuild and preserve the current mode
+hats revert                             # restore original frontend
+hats workspace-snapshot before-migration # offline metadata inventory, not a backup
+hats database-check                     # validate the selected database schema
+```
+
+The ARM64 release contains the CLI, not a Conductor application. Install
+Conductor separately. `hats dev-app --shared --force` is experimental, uses
+live stock data and requires both apps stopped and a backup. It works only
+with the pinned official 0.105.0 release; stock and shared cannot run together.
+`--keep-app` cannot switch modes. `reset-keychain` and `--i-know` are legacy
+Tauri options, not Electron options. See [electron.md](electron.md).
+
 ## Layout
 
 ```
@@ -54,8 +73,11 @@ chat, and `next` for the workspace you are about to create.
   config                  reserved
   claude/<profile>/       CLAUDE_CONFIG_DIR, one per account
   codex/<profile>/        CODEX_HOME, one per account
-  sessions/claude/<id>    which account a session started on
-  bin -> <checkout>/bin   stable path for /account
+  sessions/claude/<id>    legacy/stock/shared session state
+  sessions-electron/      isolated Electron session state
+  remote/                 stock/shared/legacy queued messages
+  remote-electron/        isolated Electron queued messages
+  bin/hats                installed CLI and router symlinks
 ```
 
 Each Claude profile symlinks `projects`, `skills`, `plugins`, `commands`,
@@ -119,9 +141,9 @@ hats debug off
 
 The log lives at `~/.conductor-accounts/debug.log`. `hats debug clear` empties it.
 
-It exists because the alternative is worse: injecting a probe means patching,
-patching re-signs the copy, and a re-signed copy loses the keychain items it
-stored, so every diagnosis cost a login.
+It avoids unnecessary re-signing. Legacy Tauri re-signing clears the copy's
+Keychain items; Electron does not clear them. Electron real-account sign-in
+and Keychain behavior still require acceptance testing.
 
 ## `hats next <profile> [agent]`
 

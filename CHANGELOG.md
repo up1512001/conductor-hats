@@ -8,8 +8,6 @@ Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
-- Refuse database and journal aliases before Electron native startup, and prevent
-  copy-scoped read commands from resolving a linked stock database.
 ## 0.7.2-beta.1
 
 **Apple Silicon beta.** Validated against Conductor 0.105.0. The isolated
@@ -32,6 +30,14 @@ authenticated desktop and phone acceptance are still required.
   updater policy; refuse unverified Electron Keychain resets.
 - Publish prereleases only after full compatibility CI, using the same archive
   verified by the installer tests. Keep the latest stable release unchanged.
+- Refuse database and journal aliases before Electron native startup, and prevent
+  copy-scoped read commands from resolving a linked stock database.
+- Bind shared-mode mobile access to the running patched native process and
+  separate isolated Electron message, control and new-chat queues.
+- Run portable CI checks on Linux before required macOS ARM64 native validation.
+- Distribute the ARM64 CLI, installer and documentation only; patch a local
+  Conductor installation rather than shipping a vendor application bundle.
+- Document beta installation, data modes, migration and mobile pairing limitations.
 
 - Add an offline local workspace metadata inventory, excluding credential
   tables and refusing to replace an existing snapshot.
