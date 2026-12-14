@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use super::{identity, mode, native_keychain, open_checked, save, shared_layout, MAIN};
+use super::{identity, mode, native_keychain, open_checked, runner, save, shared_layout, MAIN};
 use crate::{devapp, sign};
 
 struct Stage(PathBuf, std::cell::Cell<bool>);
@@ -151,6 +151,7 @@ fn build_inner(opts: &devapp::Options, with_panel: bool) -> Result<(), String> {
     }
     ensure_stopped(&opts.dst)?;
     sign::verify(&src)?;
+    runner::verify(&src)?;
     let mut archive = open_checked(&src)?;
     let source_hash = archive.original_hash()?;
     let shared = opts.mode == mode::DataMode::Shared;
@@ -214,6 +215,8 @@ fn build_inner(opts: &devapp::Options, with_panel: bool) -> Result<(), String> {
     ensure_stopped(&opts.dst)?;
     if shared {
         shared_layout::prepare(&src)?;
+    } else {
+        runner::repair_isolated_cache(&staged)?;
     }
     swap(&stage, &staged, &opts.dst)?;
     devapp::register(&opts.dst);

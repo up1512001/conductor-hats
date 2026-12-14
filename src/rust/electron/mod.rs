@@ -7,6 +7,7 @@ mod identity;
 mod mode;
 mod native_keychain;
 mod native_keychain_layout;
+mod runner;
 mod scope;
 mod scripts;
 mod shared_layout;
