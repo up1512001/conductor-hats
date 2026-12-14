@@ -6,6 +6,7 @@
 mod app_patch;
 mod args;
 mod auth;
+mod chat_target;
 mod chats;
 mod chats_table;
 mod cli;

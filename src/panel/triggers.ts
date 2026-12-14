@@ -205,6 +205,10 @@ export function refreshToolbarLabel(btn: HTMLElement, state?: PanelState): void 
 /** Whose account the label is naming: Claude's unless only Codex has one. */
 function agentShowing(state: PanelState): string {
   const providers = state.providers || [];
+  if (state.chatId) {
+    const selected = providers.filter(p => p.session);
+    if (selected.length === 1) return selected[0]!.agent;
+  }
   const claude = providers.filter((p) => p.agent === "claude")[0];
   if (claude && effective(claude)) return "claude";
   const any = providers.filter((p) => effective(p))[0];

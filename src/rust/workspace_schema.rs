@@ -225,6 +225,11 @@ pub fn check() -> Result<(), String> {
             "select hats_id, workspace_path, path from hats_checkouts limit 0".into(),
         ),
         ("chat list", crate::chats::CHATS_DETAIL.to_string()),
+        ("tab workspace", crate::chat_target::WORKSPACES.to_string()),
+        (
+            "provider tabs",
+            crate::chat_target::visible_sessions(db, "hats-schema-check"),
+        ),
         (
             "chat route",
             crate::conductor_session::select("'hats-schema-check'"),

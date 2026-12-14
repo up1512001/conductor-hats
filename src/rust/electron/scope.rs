@@ -16,10 +16,17 @@ pub fn native_identifier() -> Option<&'static str> {
 
 pub fn scoped_identifier() -> Option<&'static str> {
     native_identifier().or_else(|| {
-        let db = std::env::var_os("CONDUCTOR_DB").map(PathBuf::from)?;
+        let db = std::env::var_os("CONDUCTOR_DB").map(PathBuf::from);
+        let dir = std::env::var_os("CONDUCTOR_APP_DATA_DIR").map(PathBuf::from);
         [identity::COPY_ID, "com.conductor.app"]
             .into_iter()
-            .find(|id| db == data_dir(id).join("conductor.db"))
+            .find(|id| {
+                if let Some(db) = &db {
+                    *db == data_dir(id).join("conductor.db")
+                } else {
+                    dir.as_ref() == Some(&data_dir(id))
+                }
+            })
     })
 }
 

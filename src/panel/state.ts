@@ -2,6 +2,7 @@
 
 import { acct, q } from "./cli.js";
 import { currentTarget, note } from "./place.js";
+import { fromToolbar } from "./route.js";
 import type { PanelState, Prefer } from "./types.js";
 
 export type { Account, PanelState, Prefer, Provider, Target } from "./types.js";
@@ -69,7 +70,6 @@ export function loadState(fresh?: boolean, prefer: Prefer = "workspace"): Promis
  * out second. The window is exact where the CLI is inferring.
  */
 function sessionOf(state: PanelState, agent: string): string {
-  if (state.chatId) return state.chatId;
   const provider = state.providers.filter((p) => p.agent === agent)[0];
   return provider ? provider.session : "";
 }
@@ -117,6 +117,16 @@ export function applyAccount(
   }
 
   const session = sessionOf(state, agent);
+  if (window.__CONDUCTOR_DESKTOP_INTERNALS__) {
+    const live = fromToolbar().session;
+    if (!state.chatId || !live || live !== state.chatId || !session) {
+      return Promise.reject(new Error(
+        "Select the intended chat tab and its provider again. The workspace terminal is shared."
+      ));
+    }
+  } else if (state.chatId && !session) {
+    return Promise.reject(new Error("The selected chat belongs to another provider"));
+  }
   if (session) return acct(`pin ${profile} ${agent} ${session}`);
   if (t.kind === "workspace") return acct(`use ${profile} ${agent} ${q(t.path)}`);
 

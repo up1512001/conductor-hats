@@ -237,7 +237,9 @@ pub fn json(dir: &Path, given: Option<&str>) -> Result<(), String> {
             current
         };
         let live = match named {
-            Some(id) => id.to_string(),
+            Some(id) => crate::chat_target::named(agent, id)
+                .map(|found| found.unwrap_or_else(|| id.to_string()))
+                .unwrap_or_default(),
             None => match session::current(agent, dir) {
                 session::Current::Chat(id) => id,
                 _ => String::new(),
