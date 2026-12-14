@@ -71,7 +71,10 @@ pub(super) fn rewrite(app: &Path) -> Result<(), String> {
     crate::sign::verify(&native)?;
     let mut data = std::fs::read(&native).map_err(|e| e.to_string())?;
     if sha256(&data)? != VENDOR_HASH {
-        return Err("isolated Keychain support requires the pinned ARM64 Conductor 0.105.0 native server".into());
+        return Err(
+            "isolated Keychain support requires the pinned ARM64 Conductor 0.105.0 native server"
+                .into(),
+        );
     }
     rewrite_table(&mut data)?;
     if !isolated(&data) {
