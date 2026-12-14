@@ -8,7 +8,7 @@ Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
-## 0.7.2-beta.1
+## 0.8.0-beta
 
 **Apple Silicon beta.** Validated against Conductor 0.105.0. The isolated
 copy has its own Conductor login and database. Experimental shared mode uses
@@ -35,6 +35,9 @@ authenticated desktop and phone acceptance are still required.
 - Bind shared-mode mobile access to the running patched native process and
   separate isolated Electron message, control and new-chat queues.
 - Run portable CI checks on Linux before required macOS ARM64 native validation.
+- Add verified CLI updates with `hats update` (latest stable) and
+  `hats update --version VERSION` (exact release), including explicit beta
+  selection and downgrades. Preserve accounts, routes and routing settings.
 - Distribute the ARM64 CLI, installer and documentation only; patch a local
   Conductor installation rather than shipping a vendor application bundle.
 - Document beta installation, data modes, migration and mobile pairing limitations.

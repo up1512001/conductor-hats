@@ -42,7 +42,7 @@ chats in one workspace can be on two accounts, answering at the same time.
 macOS, a supported Conductor release, and Claude Code or Codex already working
 inside it. The native Hats binary uses standard macOS tools; Node and Rust are
 needed only to build from source. The Electron integration workflow targets
-Conductor 0.105.0 on Apple Silicon. The 0.7.2 beta distributes ARM64 binaries
+Conductor 0.105.0 on Apple Silicon. The 0.8.0 beta distributes ARM64 binaries
 only; earlier stable releases are unchanged. Later Conductor releases must
 pass the archive and identity checks. The beta supports isolated mode and an experimental shared-data mode on
 the exact pinned release. See [the Electron notes](docs/electron.md) for
@@ -172,6 +172,25 @@ still read-only.
 Prefer to skip the patching entirely? `/account` in any Conductor chat works on an
 unpatched install, and `hats use work` works from a terminal. You lose
 the toolbar button, not the feature.
+
+## Updating Hats
+
+```sh
+hats update                       # latest stable release
+hats update --version v0.8.0-beta # an exact release, including a beta
+hats version
+```
+
+Updates verify the release tag, published SHA-256 checksum and ARM64 binary
+before replacing the installed CLI and router binary. Missing or invalid
+release assets leave the installation unchanged. An explicit version may also
+downgrade; the default never silently downgrades a newer beta.
+
+Accounts, routes, settings and the Conductor app are not changed. Restart any
+running Hats mobile listener and quit the copy before using `hats repatch`
+to refresh its embedded panel. Only repatch with a Hats release that supports
+your Conductor version. For custom installations, set `CONDUCTOR_HATS_BINDIR`
+to the original installation directory.
 
 ## What the panel does
 

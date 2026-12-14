@@ -21,6 +21,7 @@ pub fn install() -> Result<(), String> {
         let _ = std::fs::remove_file(&bin);
     }
     std::fs::create_dir_all(&bin).map_err(|e| format!("{}: {e}", bin.display()))?;
+    let _guard = crate::lock::Lock::acquire(&bin.join("hats"))?;
 
     let me = std::env::current_exe().map_err(|e| format!("locating this binary: {e}"))?;
     let deployed = bin.join("hats");

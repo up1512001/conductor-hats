@@ -62,6 +62,7 @@ The panel inside Conductor
   guard                              print the boot guard this binary carries
 
 Routing
+  update [--version VERSION]         update the CLI (latest stable by default)
   install                            turn routing on, add /account
   uninstall                          turn it off again
   session [path] [agent]             the chat currently live in a workspace

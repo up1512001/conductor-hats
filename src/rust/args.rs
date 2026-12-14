@@ -85,7 +85,7 @@ fn env_path(key: &str, fallback: &str) -> PathBuf {
 
 /// Commands that change or read a copy. `--help` on them must only print help:
 /// `patch --help` used to patch the copy.
-const PATCHING: [&str; 9] = [
+const PATCHING: [&str; 10] = [
     "dev-app",
     "patch",
     "revert",
@@ -95,6 +95,7 @@ const PATCHING: [&str; 9] = [
     "signin",
     "reset-keychain",
     "workspace-snapshot",
+    "update",
 ];
 
 pub(crate) fn wants_help(cmd: &str, rest: &[String]) -> bool {

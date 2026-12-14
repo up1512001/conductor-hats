@@ -16,6 +16,10 @@ Download the matching archive and separate checksum, verify with
 configuration; it does not patch Conductor until you run the commands below.
 No Node or Rust installation is required for release users.
 
+After installing the 0.8.0 beta, use `hats update` for the latest stable release
+or `hats update --version v0.8.0-beta` to select a specific tag. Updates change
+only the installed CLI. See [updating the CLI](cli.md#updating-the-installed-cli).
+
 ## Development copy
 
 Build from this checkout with pnpm 11 and Rust:

@@ -49,6 +49,7 @@ mod respawn;
 mod restart;
 mod router;
 mod routes;
+mod self_update;
 mod serve;
 mod session;
 mod settings;
@@ -146,6 +147,7 @@ fn main() {
                 mode,
             })
         }),
+        "update" => self_update::run(&rest),
         "patch" => cmd_patch(&args),
         "revert" => cmd_revert(&args),
         "repatch" => electron::select_mode(&args.app, &rest).and_then(|mode| {

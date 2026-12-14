@@ -87,8 +87,8 @@ not a supported distribution target.
 ```sh
 cargo run --example set-version -- --check
 # After merging the beta branch:
-git tag -a v0.7.2-beta.1 -m "hats 0.7.2-beta.1"
-git push origin v0.7.2-beta.1
+git tag -a v0.8.0-beta -m "hats 0.8.0-beta"
+git push origin v0.8.0-beta
 ```
 
 The tag must match the version in `Cargo.toml`. The release workflow runs the
@@ -103,7 +103,7 @@ Then check the artifact rather than the workflow, because v0.3.0 shipped without
 an installer and the workflow looked fine:
 
 ```sh
-gh release download v0.7.2-beta.1 --pattern '*aarch64*'
+gh release download v0.8.0-beta --pattern '*aarch64*'
 shasum -a 256 -c hats-aarch64-apple-darwin.tar.gz.sha256
 tar xzf hats-aarch64-apple-darwin.tar.gz && cd hats-aarch64-apple-darwin
 S=$(mktemp -d)

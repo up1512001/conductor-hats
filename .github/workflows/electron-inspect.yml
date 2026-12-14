@@ -107,6 +107,7 @@ jobs:
           OUT="$RUNNER_TEMP/hats-release"
           bash tools/package-release.sh "$TARGET" target/release/hats "$OUT"
           (cd "$OUT" && shasum -a 256 -c "hats-$TARGET.tar.gz.sha256")
+          HATS_UPDATE_TEST_ARCHIVE="$OUT/hats-$TARGET.tar.gz" cargo test --locked --bin hats self_update::install::tests::packaged_binary_replaces_both_cli_copies -- --ignored --exact
           tar xzf "$OUT/hats-$TARGET.tar.gz" -C "$OUT"
           PACKAGE="$OUT/hats-$TARGET"
           test -f "$PACKAGE/docs/electron.md"
