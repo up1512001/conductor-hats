@@ -51,8 +51,8 @@ chat, and `next` for the workspace you are about to create.
 
 ```sh
 hats update
-hats update --version 0.8.0-beta
-hats update --version v0.8.0-beta
+hats update --version 0.8.1-beta
+hats update --version v0.8.1-beta
 ```
 
 The default selects the latest stable GitHub release and refuses an implicit

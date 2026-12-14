@@ -31,11 +31,20 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
             TAG="$GITHUB_REF_NAME"
           fi
-          CHANNEL="$(bash tools/release-version.sh "$TAG")"
+          CHANNEL="$(bash tools/release-version.sh "$TAG" --prepare)"
+          awk -v version="${TAG#v}" '
+            $0 == "## " version { found=1; next }
+            found && /^## / { exit }
+            found && /[^[:space:]]/ { notes=1 }
+            END { if (!notes) exit 1 }
+          ' CHANGELOG.md
           printf 'tag=%s\nchannel=%s\n' "$TAG" "$CHANNEL" >> "$GITHUB_OUTPUT"
 
   validate:
+    needs: metadata
     uses: ./.github/workflows/ci.yml
+    with:
+      release_tag: ${{ needs.metadata.outputs.tag }}
 
   publish:
     needs: [metadata, validate]
@@ -64,6 +73,7 @@ jobs:
           CHANNEL: ${{ needs.metadata.outputs.channel }}
         run: |
           set -euo pipefail
+          test "$(bash tools/release-version.sh "$TAG" --prepare)" = "$CHANNEL"
           awk -v version="${TAG#v}" '
             $0 == "## " version { found=1; next }
             found && /^## / { exit }

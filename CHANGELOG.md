@@ -8,6 +8,8 @@ Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+- Derive release build versions from the selected Git tag, without requiring
+  version-bump commits. Validate release metadata before allocating macOS CI.
 - Fix ad-hoc Electron launch signatures for macOS 27 while preserving hardened
   runtime and existing entitlements.
 - Isolate both compiled native Keychain service namespaces in the pinned

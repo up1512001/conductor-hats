@@ -16,9 +16,19 @@ Download the matching archive and separate checksum, verify with
 configuration; it does not patch Conductor until you run the commands below.
 No Node or Rust installation is required for release users.
 
-After installing the 0.8.0 beta, use `hats update` for the latest stable release
-or `hats update --version v0.8.0-beta` to select a specific tag. Updates change
+After installing the beta, use `hats update` for the latest stable release
+or `hats update --version v0.8.1-beta` to select a specific tag. Updates change
 only the installed CLI. See [updating the CLI](cli.md#updating-the-installed-cli).
+
+## Release versioning
+
+Create a semantic version tag (for example, `v0.8.1-beta`) on the tested
+source. Release CI derives the CLI version, panel version, package manifest,
+Cargo lockfile and release notes from that tag in disposable checkouts.
+No version-bump commit is required. The tag and checked-in files are not
+modified. Keep the Unreleased changelog notes current; they become the tagged
+release notes. Metadata validation runs before native runner allocation, and
+only the fully validated ARM64 archive is published.
 
 ## Development copy
 
