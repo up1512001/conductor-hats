@@ -26,7 +26,12 @@ use std::path::{Path, PathBuf};
 use crate::{id, paths, store};
 
 fn path(agent: &str) -> PathBuf {
-    paths::accounts_root().join(format!("next-{agent}"))
+    let namespace = if crate::electron::isolated_scope() {
+        "next-electron"
+    } else {
+        "next"
+    };
+    paths::accounts_root().join(format!("{namespace}-{agent}"))
 }
 
 /// Records the choice, and the workspaces that already exist, so the ones that

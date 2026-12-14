@@ -132,7 +132,7 @@ fn status(agent: &str, session: &str, workspace: &str) -> Vec<String> {
         return Vec::new();
     }
     let sql = format!(
-        "select s.status, w.workspace_path from sessions s join workspaces w on w.id = s.workspace_id \
+        "select s.status, w.workspace_path from hats_sessions s join hats_workspaces w on w.hats_id = s.hats_workspace_id \
          where s.agent_type = '{agent}' and (s.id = '{session}' or s.claude_session_id = '{session}')"
     );
     places::databases()

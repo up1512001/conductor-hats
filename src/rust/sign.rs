@@ -6,6 +6,12 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+#[path = "electron/signing.rs"]
+mod electron_signing;
+pub use electron_signing::{
+    resign_electron_bundle, resign_electron_outer, verify_electron, verify_electron_helpers,
+};
+
 fn run(cmd: &str, args: &[&str]) -> Result<Vec<u8>, String> {
     let out = Command::new(cmd)
         .args(args)
@@ -128,7 +134,6 @@ pub fn resign_bundle(dst: &Path, pristine: &Path) -> Result<(), String> {
     codesign(dst, ents.as_deref())
         .map_err(|e| format!("signing the bundle {} failed: {e}", dst.display()))?;
     let _ = run("xattr", &["-cr", &dst.to_string_lossy()]);
-    drop_keychain_items(dst);
     verify(dst)
 }
 

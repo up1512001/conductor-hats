@@ -1,14 +1,16 @@
 //! Rules about the repository itself: no personal data, no oversized files, no
 //! version skew, and comments that are docblocks rather than commentary.
 
-mod common;
-
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+fn repo() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+}
+
 /// Every file cargo would not have generated, as git sees them.
 fn tracked() -> Vec<PathBuf> {
-    let root = common::repo();
+    let root = repo();
     let out = Command::new("git")
         .args(["ls-files"])
         .current_dir(&root)
@@ -22,7 +24,7 @@ fn tracked() -> Vec<PathBuf> {
 }
 
 fn relative(path: &Path) -> String {
-    path.strip_prefix(common::repo())
+    path.strip_prefix(repo())
         .unwrap_or(path)
         .to_string_lossy()
         .to_string()
@@ -32,7 +34,7 @@ fn relative(path: &Path) -> String {
 /// is a bug.
 #[test]
 fn every_file_agrees_on_the_version() {
-    let root = common::repo();
+    let root = repo();
     let read = |file: &str, prefix: &str, suffix: &str| -> String {
         let body = std::fs::read_to_string(root.join(file)).unwrap_or_default();
         body.lines()

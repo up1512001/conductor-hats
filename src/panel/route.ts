@@ -11,7 +11,7 @@
  */
 
 import { anchorFiber, NODES, rootFiber } from "./fiber.js";
-import { WORKSPACE_KEYS } from "./router.js";
+import { fromRouter, WORKSPACE_KEYS } from "./router.js";
 import type { Fiber } from "./fiber.js";
 
 const UUID = /^[0-9a-f-]{8,36}$/i;
@@ -102,7 +102,13 @@ export function fromToolbar(): Anchored {
   const node0 = button ? anchorFiber(button) : null;
   let node: Fiber | null = node0;
 
-  const out: Anchored = { workspace: null, session: null, attached: !!node, hops: 0 };
+  const routed = window.__CONDUCTOR_DESKTOP_INTERNALS__ ? fromRouter() : null;
+  const out: Anchored = {
+    workspace: routed?.workspace || null,
+    session: routed?.workspace ? routed.session : null,
+    attached: !!node,
+    hops: 0,
+  };
   let climbed: Fiber | null = node;
   while (climbed && out.hops < 600 && !(out.workspace && out.session)) {
     const props = climbed.memoizedProps;

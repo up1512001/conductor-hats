@@ -21,8 +21,26 @@ pub fn routes_file() -> PathBuf {
     accounts_root().join("routes")
 }
 
+/// The isolated Electron copy owns separate session IDs, even if a vendor
+/// sync operation happens to expose the same UUID in the stock database.
 pub fn session_dir() -> PathBuf {
-    accounts_root().join("sessions")
+    let name = if crate::electron::isolated_scope() {
+        "sessions-electron"
+    } else {
+        "sessions"
+    };
+    accounts_root().join(name)
+}
+
+/// An isolated Electron database must never consume another copy's queued
+/// message or control, even when both databases contain the same chat ID.
+pub fn mobile_queue_root(name: &str) -> PathBuf {
+    let root = accounts_root();
+    if crate::electron::isolated_scope() {
+        root.join(format!("{name}-electron"))
+    } else {
+        root.join(name)
+    }
 }
 
 pub fn profile_dir(agent: &str, profile: &str) -> PathBuf {

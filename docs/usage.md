@@ -11,9 +11,8 @@ accounts, each with a sign-in or sign-out control and one "Add new account" at
 the foot. Signing in happens in the panel, no terminal. Addresses are masked, so a
 recorded session cannot hand one out.
 
-**From the New Workspace composer.** The chip beside the model picker binds the
-repository, so the workspace you are about to create starts on the account you
-meant.
+**From the New Workspace composer.** The chip beside the model picker chooses
+an account for new workspaces without changing the repository binding.
 
 **From the chat**, with `/account`, which needs no patching and survives every
 Conductor update. This is the fallback rather than the point: a slash command is
@@ -88,7 +87,7 @@ Conductor exposes two documented settings that let you aim it:
 | `claude_code_executable_path` | user or repository | points at `bin/claude-router` |
 | `environment_variables` | repository | holds a `CLAUDE_CONFIG_DIR` binding |
 
-`claude-router` is a small shell script. Conductor spawns it instead of
+`claude-router` is an entry point to the compiled Hats binary. Conductor spawns it instead of
 `claude`, it works out which account this workspace should use, exports
 `CLAUDE_CONFIG_DIR`, and `exec`s the real binary with the argv it was given.
 

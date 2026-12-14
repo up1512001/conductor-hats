@@ -8,6 +8,51 @@ Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## 0.8.0-beta
+
+**Apple Silicon beta.** Validated against Conductor 0.105.0. The isolated
+copy has its own Conductor login and database. Experimental shared mode uses
+the existing live data on the exact pinned release. Back up first; real
+authenticated desktop and phone acceptance are still required.
+
+- Add an Electron-specific archive patcher and native desktop bridge support,
+  retaining the Tauri path for older Conductor releases.
+- Build isolated Electron development copies with recalculated ASAR integrity
+  hashes, preserved entitlements, and staged replacement after verification.
+- Add Electron asset inspection, diagnostic script injection, revert and repatch.
+- Keep the Electron renderer sandbox, native permissions and minimum-version
+  checks unchanged; refresh patched copies with hats repatch.
+- Resolve project and repository checkout routing against the Electron database.
+- Preserve existing routing settings and custom slash commands when installing
+  or removing Hats.
+- Stage and verify replacement bundles before replacing an existing copy.
+- Validate Apple Silicon release installation, upgrades, rollback, and the
+  updater policy; refuse unverified Electron Keychain resets.
+- Publish prereleases only after full compatibility CI, using the same archive
+  verified by the installer tests. Keep the latest stable release unchanged.
+- Refuse database and journal aliases before Electron native startup, and prevent
+  copy-scoped read commands from resolving a linked stock database.
+- Bind shared-mode mobile access to the running patched native process and
+  separate isolated Electron message, control and new-chat queues.
+- Run portable Linux checks alongside a single macOS ARM64 job, with both
+  required to pass before release publication.
+- Add verified CLI updates with `hats update` (latest stable) and
+  `hats update --version VERSION` (exact release), including explicit beta
+  selection and downgrades. Preserve accounts, routes and routing settings.
+- Use one deployed executable and a CLI symlink for new installs, retaining
+  update support for older two-binary installations.
+- Distribute the ARM64 CLI, installer and documentation only; patch a local
+  Conductor installation rather than shipping a vendor application bundle.
+- Document beta installation, data modes, migration and mobile pairing limitations.
+
+- Add an offline local workspace metadata inventory, excluding credential
+  tables and refusing to replace an existing snapshot.
+- Add opt-in shared-data copy creation, preserving the vendor-signed native
+  backend and original data identity, with a shared instance lock, offline
+  rebuild checks, strict source fingerprints and separate browser storage.
+- Preserve data mode across repatch and keep stock/shared routing state
+  separate from isolated Electron session pins and composer choices.
+
 - Separate explicit chat pins from newly recorded spawn accounts. Preserve
   ambiguous legacy pins rather than silently moving conversations.
 - Scope routes by provider; keep legacy route rows readable.

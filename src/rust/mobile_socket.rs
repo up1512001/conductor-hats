@@ -6,8 +6,8 @@ use std::time::{Duration, Instant};
 use tungstenite::protocol::{Message, Role, WebSocket, WebSocketConfig};
 
 use crate::{
-    auth, http, mobile_service, mobile_stamp, mobile_state, origin, remote, remote_control,
-    remote_create,
+    auth, http, mobile_scope, mobile_service, mobile_stamp, mobile_state, origin, remote,
+    remote_control, remote_create, source,
 };
 
 fn header<'a>(request: &'a http::Request, name: &str) -> &'a str {
@@ -162,8 +162,10 @@ fn command(
 fn read_command(
     socket: &mut WebSocket<TcpStream>,
     selected: &mut Option<String>,
+    scope: &source::Source,
 ) -> Result<Option<bool>, tungstenite::Error> {
     match socket.read() {
+        Ok(Message::Text(_)) if !mobile_scope::listener_valid(scope) => Ok(None),
         Ok(Message::Text(text)) => match command(socket, selected, &text) {
             Ok(changed) => Ok(Some(changed)),
             Err(problem) => {
@@ -193,7 +195,12 @@ fn read_command(
     }
 }
 
-pub fn open(mut stream: TcpStream, request: &http::Request, credential: String) {
+pub fn open(
+    mut stream: TcpStream,
+    request: &http::Request,
+    credential: String,
+    scope: &source::Source,
+) {
     let same_origin = origin::configured()
         .map(|expected| header(request, "origin").eq_ignore_ascii_case(&expected))
         .unwrap_or(false);
@@ -240,6 +247,10 @@ pub fn open(mut stream: TcpStream, request: &http::Request, credential: String) 
     let mut force = true;
     let mut heartbeat = Instant::now();
     loop {
+        if !mobile_scope::listener_valid(scope) {
+            let _ = socket.close(None);
+            return;
+        }
         let current = auth::session();
         if !current
             .map(|expected| auth::same(&credential, &expected))
@@ -267,7 +278,7 @@ pub fn open(mut stream: TcpStream, request: &http::Request, credential: String) 
             sections = next;
             force = false;
         }
-        match read_command(&mut socket, &mut selected) {
+        match read_command(&mut socket, &mut selected, scope) {
             Ok(Some(changed)) => force |= changed,
             Ok(None) => return,
             Err(tungstenite::Error::ConnectionClosed | tungstenite::Error::AlreadyClosed) => return,

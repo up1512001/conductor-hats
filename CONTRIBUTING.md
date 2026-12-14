@@ -77,27 +77,39 @@ pnpm typecheck
 Zero findings is the bar in each: clippy runs with `-D warnings`, and shellcheck
 exits non-zero on info-level notes too.
 
-Conductor is macOS only, so CI runs on macOS alone. Its workflow lives at
-`.github/workflows/ci.yml`.
+Conductor is macOS only. `.github/workflows/ci.yml` runs Linux portable checks
+and a single native macOS job in parallel. The native `test` job uses the current
+GitHub-hosted ARM64 image (`macos-latest`) and checks its architecture before
+building. It runs the Rust suite, verifies the CLI package, and exercises the
+pinned official Electron app. The final `checks` job requires both jobs to pass.
+Linux is a CI host, not a supported distribution target; Intel is not a release
+target. Feature branches use pull request CI rather than duplicate fork push
+runs. Use manual CI or the Electron compatibility workflow to validate a branch
+without a pull request. Release publication calls the same complete CI workflow
+and requires successful release metadata validation as well.
 
 ## Cutting a release
 
 ```sh
-cargo run --example set-version -- 0.3.2   # four files, plus the changelog heading
-git commit -am "chore: 0.3.2"
-git tag -a v0.3.2 -m "hats 0.3.2"
-git push && git push origin v0.3.2
+cargo run --example set-version -- --check
+# After merging the beta branch:
+git tag -a v0.8.0-beta -m "hats 0.8.0-beta"
+git push origin v0.8.0-beta
 ```
 
-The tag is what publishes. `.github/workflows/release.yml` builds both macOS
-targets, packages the binary with `bin/`, `lib/`, `commands/` and `install.sh`,
-and attaches a tarball, a `.sha256` per target and a combined `sha256.sum`.
+The tag must match the version in `Cargo.toml`. The release workflow runs the
+full compatibility workflow, then publishes the exact tested ARM64 archive.
+It contains `hats`, `install.sh`, `commands/`, `docs/`, README, license and
+changelog, with a separate SHA-256 checksum and `sha256.sum`. No vendor or patched
+app bundle is redistributed. Prerelease tags publish as prereleases without
+replacing the latest stable release. Manual workflow dispatch is validation
+only. To prepare a new version use `cargo run --example set-version -- VERSION`.
 
 Then check the artifact rather than the workflow, because v0.3.0 shipped without
 an installer and the workflow looked fine:
 
 ```sh
-gh release download v0.3.2 --pattern '*aarch64*'
+gh release download v0.8.0-beta --pattern '*aarch64*'
 shasum -a 256 -c hats-aarch64-apple-darwin.tar.gz.sha256
 tar xzf hats-aarch64-apple-darwin.tar.gz && cd hats-aarch64-apple-darwin
 S=$(mktemp -d)
@@ -122,6 +134,10 @@ machine and two real accounts:
    both answering, each reporting its own `CLAUDE_CONFIG_DIR`.
 3. `hats uninstall` leaves `~/.conductor/settings.toml` valid TOML
    with your other settings intact.
+
+Complete the signed-in desktop and mobile acceptance checklist in
+[docs/electron.md](docs/electron.md) before declaring stable compatibility.
+Keep experimental shared mode testing on disposable macOS data.
 
 ## Commit messages
 

@@ -171,7 +171,7 @@ fn repatch_refuses_to_rebuild_the_real_application_onto_itself() {
 fn the_no_launch_hint_scrubs_everything_the_relaunch_does() {
     let body = std::fs::read_to_string(common::repo().join("src/rust/repatch.rs")).unwrap();
     let leaked = body
-        .split("const LEAKED: [&str; 6] = [")
+        .split("const LEAKED: [&str; 20] = [")
         .nth(1)
         .and_then(|rest| rest.split("];").next())
         .expect("the leaked list");
@@ -180,7 +180,12 @@ fn the_no_launch_hint_scrubs_everything_the_relaunch_does() {
         .filter_map(|line| line.trim().strip_prefix('"'))
         .filter_map(|line| line.split('"').next())
         .collect();
-    assert_eq!(names.len(), 6, "the leaked list changed shape: {names:?}");
+    assert_eq!(names.len(), 20, "the leaked list changed shape: {names:?}");
+    assert!(names.contains(&"CONDUCTOR_APP_IDENTIFIER"));
+    assert!(names.contains(&"CONDUCTOR_APP_DATA_DIR"));
+    assert!(names.contains(&"CONDUCTOR_DB"));
+    assert!(names.contains(&"CODEX_HOME"));
+    assert!(names.contains(&"CLAUDE_CONFIG_DIR"));
     assert!(
         body.contains("fn scrubbed_launch("),
         "the hint is written out again instead of derived from LEAKED"
@@ -195,4 +200,72 @@ fn the_no_launch_hint_scrubs_everything_the_relaunch_does() {
         !body.contains("env -u CONDUCTOR_ACCOUNTS_ROUTING -u CONDUCTOR_ACCOUNTS_DEPTH open"),
         "the hand-written two-variable hint came back"
     );
+}
+
+#[test]
+fn unsupported_shared_source_never_silently_creates_an_isolated_copy() {
+    let s = Sandbox::new();
+    let app = s.path("Existing.app");
+    std::fs::create_dir_all(&app).unwrap();
+    std::fs::write(app.join("keep"), "original").unwrap();
+    for command in ["dev-app", "repatch"] {
+        s.hats(&[
+            command,
+            "--shared",
+            "--force",
+            "--src",
+            &s.path("Unsupported.app").to_string_lossy(),
+            "--app",
+            &app.to_string_lossy(),
+        ])
+        .failed()
+        .says("shared-data mode requires the pinned Electron release");
+        assert_eq!(
+            std::fs::read_to_string(app.join("keep")).unwrap(),
+            "original"
+        );
+    }
+}
+
+#[test]
+fn legacy_dev_app_force_never_replaces_the_source_or_an_unknown_bundle() {
+    let s = Sandbox::new();
+    let stock = s.path("Stock.app");
+    let unrelated = s.path("Unrelated.app");
+    for app in [&stock, &unrelated] {
+        std::fs::create_dir_all(app).unwrap();
+        std::fs::write(app.join("keep"), "original").unwrap();
+    }
+    let source = stock.to_string_lossy();
+    for destination in [&stock, &unrelated] {
+        s.hats(&[
+            "dev-app",
+            "--src",
+            &source,
+            "--app",
+            &destination.to_string_lossy(),
+            "--force",
+        ])
+        .failed()
+        .says("refusing");
+        assert_eq!(
+            std::fs::read_to_string(destination.join("keep")).unwrap(),
+            "original"
+        );
+    }
+}
+
+#[test]
+fn electron_keychain_reset_refuses_to_guess_a_service_name() {
+    let s = Sandbox::new();
+    let resources = s.path("Copy.app/Contents/Resources");
+    std::fs::create_dir_all(&resources).unwrap();
+    std::fs::write(resources.join("app.asar"), "fixture").unwrap();
+    s.hats(&[
+        "reset-keychain",
+        "--app",
+        &s.path("Copy.app").to_string_lossy(),
+    ])
+    .failed()
+    .says("Electron Keychain service is not verified");
 }

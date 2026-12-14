@@ -24,7 +24,7 @@ import {
 } from "./triggers.js";
 import styles from "./styles.scss";
 
-const VERSION = "0.7.1";
+const VERSION = "0.8.0-beta";
 
 function injectStyles(): void {
   if (document.getElementById("cma-style")) return;
@@ -90,6 +90,14 @@ function tick(): void {
 function boot(): void {
   onRefreshTriggers(refreshTriggers);
   tick();
+  /* A stable Electron window can stop mutating before the fallback toolbar has
+   * had enough passes to appear. Retry briefly without depending on React. */
+  let retries = 0;
+  const retry = setInterval(() => {
+    tick();
+    if (++retries >= 12 || document.getElementById("cma-toolbar-btn") ||
+        document.getElementById("cma-chip")) clearInterval(retry);
+  }, 400);
   startModelCatalogSync();
   startRemoteDelivery();
 

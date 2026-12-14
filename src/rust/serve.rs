@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use crate::{
     auth, chats, http, mobile_page, mobile_scope, mobile_service, mobile_socket, origin, remote,
-    store, transcript,
+    source, store, transcript,
 };
 
 fn allowed(request: &http::Request) -> bool {
@@ -118,7 +118,7 @@ fn protected(stream: &mut std::net::TcpStream, request: &http::Request) {
     }
 }
 
-fn handle(mut stream: std::net::TcpStream) {
+fn handle(mut stream: std::net::TcpStream, scope: &source::Source) {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(10)));
     let _ = stream.set_write_timeout(Some(Duration::from_secs(20)));
     let Some(request) = http::read(&stream) else {
@@ -129,6 +129,11 @@ fn handle(mut stream: std::net::TcpStream) {
         );
         return;
     };
+
+    if !mobile_scope::listener_valid(scope) {
+        error(&mut stream, "403 Forbidden", "shared-mode pairing expired");
+        return;
+    }
 
     match (request.method.as_str(), request.path.as_str()) {
         ("GET", "/") => http::send(
@@ -172,7 +177,7 @@ fn handle(mut stream: std::net::TcpStream) {
         _ if !allowed(&request) => error(&mut stream, "401 Unauthorized", "pair first"),
         ("GET", "/ws") => {
             let offered = credential(&request).unwrap_or_default();
-            mobile_socket::open(stream, &request, offered);
+            mobile_socket::open(stream, &request, offered, scope);
         }
         _ => protected(&mut stream, &request),
     }
@@ -235,13 +240,25 @@ pub fn run(host: &str, port: u16, origin: Option<&str>) -> Result<(), String> {
         println!("Warning: this listener is not confined to loopback. The public tunnel does not require that.");
     }
 
-    for stream in listener.incoming() {
-        match stream {
-            Ok(stream) => {
-                std::thread::spawn(move || handle(stream));
+    listener
+        .set_nonblocking(scope.shared())
+        .map_err(|error| error.to_string())?;
+    loop {
+        if !mobile_scope::listener_valid(&scope) {
+            return Ok(());
+        }
+        match listener.accept() {
+            Ok((stream, _)) => {
+                stream
+                    .set_nonblocking(false)
+                    .map_err(|error| error.to_string())?;
+                let scope = scope.clone();
+                std::thread::spawn(move || handle(stream, &scope));
+            }
+            Err(problem) if problem.kind() == std::io::ErrorKind::WouldBlock => {
+                std::thread::sleep(Duration::from_millis(500));
             }
             Err(problem) => eprintln!("hats serve: {problem}"),
         }
     }
-    Ok(())
 }

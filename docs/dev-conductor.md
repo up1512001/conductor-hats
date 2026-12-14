@@ -1,5 +1,9 @@
 # A Conductor you can safely break
 
+This page records the legacy Tauri implementation. For the current Apple Silicon
+Electron beta, local CLI patching, shared/isolated modes, verification and
+sign-in limitations, see [Electron compatibility](electron.md).
+
 `hats dev-app` builds `Conductor Dev.app`: a copy of Conductor
 with a different bundle identifier, ad-hoc re-signed, isolated from your real
 install. Use it to try modifications without risking the Conductor you work in.

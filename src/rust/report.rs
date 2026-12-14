@@ -109,7 +109,8 @@ pub fn which(dir: &Path, agent: &str) -> Result<(), String> {
         }
     }
 
-    match routes::resolve(agent, dir) {
+    let workspace = crate::workspace_schema::route_root(dir)?;
+    match routes::resolve(agent, &workspace) {
         Some(m) if m.exact => println!("route:      {}   (this workspace)", m.profile),
         Some(m) => println!(
             "route:      {}   (inherited from a parent path or the default)",
@@ -220,6 +221,7 @@ struct State {
 pub fn json(dir: &Path, given: Option<&str>) -> Result<(), String> {
     store::ensure_root()?;
     let named = given.and_then(id::session);
+    let workspace = crate::workspace_schema::route_root(dir)?;
     let mut providers = Vec::new();
     for agent in ["claude", "codex"] {
         let current = store::effective_dir(agent, dir)
@@ -230,7 +232,7 @@ pub fn json(dir: &Path, given: Option<&str>) -> Result<(), String> {
          * started an agent in it. It still has an account: the one chosen while
          * it was being created, which the first spawn will take. */
         let current = if store::router_installed() {
-            crate::pending::for_display(agent, dir).unwrap_or(current)
+            crate::pending::for_display(agent, &workspace).unwrap_or(current)
         } else {
             current
         };
@@ -274,7 +276,7 @@ pub fn json(dir: &Path, given: Option<&str>) -> Result<(), String> {
     }
 
     let state = State {
-        workspace: dir.to_string_lossy().to_string(),
+        workspace: workspace.to_string_lossy().to_string(),
         repo: store::repo_root(dir).to_string_lossy().to_string(),
         enabled: store::router_installed(),
         providers,

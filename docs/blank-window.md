@@ -1,5 +1,9 @@
 # When the copy paints nothing
 
+This is a historical Tauri diagnostic for Conductor 0.82. Electron retains the
+vendor minimum-version check; do not apply the Tauri workaround to Electron.
+See [Electron compatibility](electron.md) for current validation and diagnostics.
+
 Conductor 0.82 shows an empty window in a patched copy. The app launches, the
 signature is valid, nothing is logged.
 

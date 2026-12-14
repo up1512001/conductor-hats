@@ -1,5 +1,9 @@
 # Can an extension add UI to Conductor?
 
+This page records the legacy Tauri implementation. For the current Apple Silicon
+Electron beta, local CLI patching, shared/isolated modes, verification and
+sign-in limitations, see [Electron compatibility](electron.md).
+
 Two answers, and the distinction is the whole point of this page.
 
 **To a Conductor you rely on, from outside: no.** Nothing a third party can do

@@ -24,6 +24,7 @@ pub struct Options {
     pub dst: PathBuf,
     pub id: String,
     pub force: bool,
+    pub mode: crate::electron::DataMode,
 }
 
 /// Occurrences of the identifier are chosen by what surrounds them, never
@@ -87,6 +88,14 @@ fn starts_with_at(data: &[u8], at: usize, what: &[u8]) -> bool {
 }
 
 pub fn build(opts: &Options) -> Result<(), String> {
+    if crate::electron::is_app(&opts.src) {
+        return crate::electron::build(opts);
+    }
+    if opts.mode == crate::electron::DataMode::Shared {
+        return Err(
+            "shared-data mode requires the pinned Electron release; no application changed".into(),
+        );
+    }
     let new_id = opts.id.as_bytes();
     if new_id.len() != OLD_ID.len() {
         return Err(format!(
@@ -95,8 +104,24 @@ pub fn build(opts: &Options) -> Result<(), String> {
             new_id.len()
         ));
     }
-    if !opts.src.is_dir() {
-        return Err(format!("not found: {}", opts.src.display()));
+    if new_id == OLD_ID {
+        return Err("refusing to use the production identifier for a copy".into());
+    }
+    let src = opts.src.canonicalize().map_err(|e| e.to_string())?;
+    crate::guard(&opts.dst, false)?;
+    if opts.dst.is_symlink()
+        || opts.dst == src
+        || opts
+            .dst
+            .canonicalize()
+            .is_ok_and(|dst| dst.starts_with(&src) || src.starts_with(&dst))
+        || opts
+            .dst
+            .parent()
+            .and_then(|parent| parent.canonicalize().ok())
+            .is_some_and(|parent| parent.starts_with(&src))
+    {
+        return Err("refusing to copy Conductor onto itself or a symlink".into());
     }
     if opts.dst.exists() {
         if !opts.force {
@@ -105,38 +130,36 @@ pub fn build(opts: &Options) -> Result<(), String> {
                 opts.dst.display()
             ));
         }
-        std::fs::remove_dir_all(&opts.dst).map_err(|e| format!("removing the old copy: {e}"))?;
+        let id = bundle_id(&opts.dst);
+        if !id
+            .as_deref()
+            .is_some_and(|id| id == crate::DEV_ID || id == opts.id)
+        {
+            return Err("refusing to replace an unrecognized or production application".into());
+        }
     }
-
+    crate::electron::ensure_stopped(&opts.dst)?;
+    println!("==> Staging {}", src.display());
+    crate::electron::stage_copy(&src, &opts.dst, |staged| {
+        let staged_options = Options {
+            src: src.clone(),
+            dst: staged.to_path_buf(),
+            id: opts.id.clone(),
+            force: false,
+            mode: opts.mode,
+        };
+        rewrite(&staged_options, new_id)
+    })?;
     let _ = std::fs::remove_file(crate::patch::backup_path(&opts.dst));
-    println!("==> Copying {}", opts.src.display());
-    let ok = Command::new("cp")
-        .arg("-R")
-        .arg(&opts.src)
-        .arg(&opts.dst)
-        .status()
-        .map(|s| s.success())
-        .unwrap_or(false);
-    if !ok {
-        let _ = std::fs::remove_dir_all(&opts.dst);
-        return Err("copying the app failed".into());
-    }
-
-    if let Err(e) = rewrite(opts, new_id) {
-        let _ = std::fs::remove_dir_all(&opts.dst);
-        return Err(format!(
-            "{e}\nRemoved the half-built {}: it still pointed at the real \
-             Conductor's data directory and keychain.",
-            opts.dst.display()
-        ));
-    }
+    sign::drop_keychain_items(&opts.dst);
+    register(&opts.dst);
+    println!("Development copy: {}", opts.dst.display());
     Ok(())
 }
 
 /// Turns a fresh copy into the isolated one, in place.
 ///
-/// Any failure leaves the copy sharing the real app's identifier, database and
-/// keychain, so the caller deletes it rather than leave it for `patch` to sign.
+/// Failure discards the staged bundle, leaving the previous app and backup intact.
 fn rewrite(opts: &Options, new_id: &[u8]) -> Result<(), String> {
     println!("==> Rewriting Info.plist");
     let plist = opts.dst.join("Contents/Info.plist");
@@ -184,14 +207,7 @@ fn rewrite(opts: &Options, new_id: &[u8]) -> Result<(), String> {
     println!("    signature:  valid (ad-hoc)");
     println!("    identifier: {}", opts.id);
     println!("    data dir:   ~/Library/Application Support/{}", opts.id);
-    println!(
-        "\nDone. {}\n\nIt starts empty: its own database, its own login, its own agent\n\
-         binaries. Your real Conductor is untouched and both can run at once.\n\n  \
-         open '{}'\n\nTo remove:  rm -rf '{}'",
-        opts.dst.display(),
-        opts.dst.display(),
-        opts.dst.display()
-    );
+
     Ok(())
 }
 
@@ -243,7 +259,7 @@ pub fn url_scheme(app: &Path) -> Option<String> {
     )
 }
 
-fn plist_get(plist: &Path, key: &str) -> Option<String> {
+pub(crate) fn plist_get(plist: &Path, key: &str) -> Option<String> {
     let out = Command::new("/usr/libexec/PlistBuddy")
         .arg("-c")
         .arg(format!("Print :{key}"))
@@ -255,7 +271,7 @@ fn plist_get(plist: &Path, key: &str) -> Option<String> {
         .then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
 }
 
-fn plist_set(plist: &Path, key: &str, value: &str) -> Result<(), String> {
+pub(crate) fn plist_set(plist: &Path, key: &str, value: &str) -> Result<(), String> {
     let ok = Command::new("/usr/libexec/PlistBuddy")
         .arg("-c")
         .arg(format!("Set :{key} {value}"))

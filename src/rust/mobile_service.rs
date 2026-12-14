@@ -243,6 +243,10 @@ pub fn start(source: &source::Source) -> Result<Status, String> {
     let mut child = Command::new(&binary)
         .args(["serve", "--host", "127.0.0.1", "--port", "8787"])
         .env("CONDUCTOR_DB", source.database())
+        .env(
+            "CONDUCTOR_HATS_SHARED_DATA",
+            if source.shared() { "1" } else { "0" },
+        )
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::from(errors))

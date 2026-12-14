@@ -19,7 +19,12 @@ pub fn bind(source: &source::Source) -> Result<bool, String> {
 }
 
 pub fn matches(source: &source::Source) -> bool {
-    current().as_ref() == Some(source)
+    paths::first_line(&path()).as_deref() == Some(&source.key()) && source.live()
+}
+
+/// A shared session is valid only for its original patched native process.
+pub fn listener_valid(source: &source::Source) -> bool {
+    !source.shared() || matches(source)
 }
 
 /// Confines this process to the Conductor copy the phone is paired with.
@@ -35,8 +40,24 @@ pub fn matches(source: &source::Source) -> bool {
 /// to be able to see a copy that is not the bound one.
 pub fn adopt() -> Result<source::Source, String> {
     if std::env::var_os("CONDUCTOR_DB").is_some() {
-        return source::active()
-            .ok_or_else(|| "CONDUCTOR_DB does not identify a readable Conductor database".into());
+        if paths::first_line(&path()).is_some_and(|key| key.starts_with("shared:"))
+            && crate::electron::scoped_identifier() == Some("com.conductor.app")
+            && crate::electron::native_identifier().is_none()
+        {
+            let bound = current().ok_or("shared-mode pairing expired; pair again from Hats")?;
+            std::env::set_var("CONDUCTOR_HATS_SHARED_DATA", "1");
+            return Ok(bound);
+        }
+        let selected = source::active()
+            .ok_or("CONDUCTOR_DB does not identify a readable Conductor database")?;
+        /* The Electron panel always supplies an explicit database. Unlike an
+         * explicit terminal fixture, it must still respect the active pairing. */
+        if (crate::electron::native_identifier().is_some() || selected.shared())
+            && !matches(&selected)
+        {
+            return Err("mobile access is not paired with this Electron copy".into());
+        }
+        return Ok(selected);
     }
     let bound = current().ok_or_else(|| {
         String::from(
@@ -44,6 +65,9 @@ pub fn adopt() -> Result<source::Source, String> {
         )
     })?;
     std::env::set_var("CONDUCTOR_DB", bound.database());
+    if bound.shared() {
+        std::env::set_var("CONDUCTOR_HATS_SHARED_DATA", "1");
+    }
     Ok(bound)
 }
 

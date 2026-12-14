@@ -117,14 +117,27 @@ fn rewrite(path: &Path, matches: impl Fn(&str) -> bool, line: &str) -> Result<()
 }
 
 fn set(new: &str) -> Result<(), String> {
-    let parts: Vec<&str> = new.split('.').collect();
+    let (core, prerelease) = new
+        .split_once('-')
+        .map_or((new, None), |(core, pre)| (core, Some(pre)));
+    let number = |part: &str| {
+        !part.is_empty()
+            && part.bytes().all(|c| c.is_ascii_digit())
+            && (part == "0" || !part.starts_with('0'))
+    };
+    let parts: Vec<&str> = core.split('.').collect();
     if parts.len() != 3
-        || !parts
-            .iter()
-            .all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_digit()))
+        || !parts.iter().all(|part| number(part))
+        || prerelease.is_some_and(|pre| {
+            !pre.split('.').all(|part| {
+                !part.is_empty()
+                    && part.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-')
+                    && (!part.bytes().all(|c| c.is_ascii_digit()) || number(part))
+            })
+        })
     {
         return Err(format!(
-            "expected a semantic version like 0.3.0, got '{new}'"
+            "expected a semantic version like 0.3.0 or 0.3.0-beta.1, got '{new}'"
         ));
     }
 

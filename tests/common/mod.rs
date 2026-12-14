@@ -107,6 +107,9 @@ impl Sandbox {
             .env_remove("CONDUCTOR_ACCOUNTS_ROUTING")
             .env_remove("CONDUCTOR_ACCOUNTS_DEPTH")
             .env_remove("CONDUCTOR_DB")
+            .env_remove("CONDUCTOR_APP_IDENTIFIER")
+            .env_remove("CONDUCTOR_APP_DATA_DIR")
+            .env_remove("CONDUCTOR_HATS_SHARED_DATA")
             .current_dir(&self.root);
         cmd
     }

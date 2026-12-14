@@ -15,15 +15,29 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use crate::{devapp, patch};
+use crate::devapp;
 
-const LEAKED: [&str; 6] = [
+const LEAKED: [&str; 20] = [
     "CONDUCTOR_ACCOUNTS_ROUTING",
     "CONDUCTOR_ACCOUNTS_DEPTH",
     "CONDUCTOR_WORKSPACE_PATH",
     "CONDUCTOR_ROOT_PATH",
     "CONDUCTOR_ACCOUNT",
     "CLAUDE_CONFIG_DIR",
+    "CODEX_HOME",
+    "CONDUCTOR_APP_IDENTIFIER",
+    "CONDUCTOR_APP_DATA_DIR",
+    "CONDUCTOR_APP_CONFIG_DIR",
+    "CONDUCTOR_APP_LOG_DIR",
+    "CONDUCTOR_APP_VERSION",
+    "CONDUCTOR_APP_ORIGIN",
+    "CONDUCTOR_RESOURCE_DIR",
+    "CONDUCTOR_UPDATER_ENDPOINT",
+    "CONDUCTOR_APP_LOCALE",
+    "CONDUCTOR_KNOWN_LOG_STRINGS_PATH",
+    "CONDUCTOR_AGENT_BIN_DIR",
+    "CONDUCTOR_DB",
+    "CONDUCTOR_HATS_SHARED_DATA",
 ];
 
 pub struct Options {
@@ -32,6 +46,7 @@ pub struct Options {
     pub id: String,
     pub rebuild: bool,
     pub launch: bool,
+    pub mode: crate::electron::DataMode,
 }
 
 pub fn run(opts: &Options) -> Result<(), String> {
@@ -44,7 +59,14 @@ pub fn run(opts: &Options) -> Result<(), String> {
             opts.src.display()
         ));
     }
-    if let Some(pid) = own_ancestor(&opts.app.join("Contents/MacOS/")) {
+    crate::guard(&opts.app, false)?;
+    if opts.app.is_symlink() {
+        return Err("refusing to repatch a symlinked application".into());
+    }
+    if opts.app.exists() && devapp::bundle_id(&opts.app).as_deref() == Some("com.conductor.app") {
+        return Err("refusing to quit or replace production Conductor".into());
+    }
+    if let Some(pid) = own_ancestor(&opts.app.join("Contents/")) {
         return Err(format!(
             "refusing: this is running inside {} (pid {pid}).\n\
              Quitting it would kill the agent asking for the rebuild. Run this \
@@ -53,25 +75,45 @@ pub fn run(opts: &Options) -> Result<(), String> {
         ));
     }
 
-    println!("==> Quitting {}", opts.app.display());
-    quit(&opts.app);
+    let existing_mode = crate::electron::current_mode(&opts.app)?;
+    if !opts.rebuild && existing_mode != opts.mode {
+        return Err("changing data mode requires a rebuild; omit --keep-app".into());
+    }
+    if opts.mode == crate::electron::DataMode::Shared && !crate::electron::is_app(&opts.src) {
+        return Err(
+            "shared-data mode requires the pinned Electron release; no application changed".into(),
+        );
+    }
+    if existing_mode == crate::electron::DataMode::Shared
+        || opts.mode == crate::electron::DataMode::Shared
+    {
+        crate::electron::ensure_stopped(&opts.app)?;
+    } else {
+        println!("==> Quitting {}", opts.app.display());
+        quit(&opts.app);
+    }
 
+    let electron_rebuild = opts.rebuild && crate::electron::is_app(&opts.src);
     if opts.rebuild {
-        println!("==> Dropping the stale UI backup");
-        let backup = patch::backup_path(&opts.app);
-        let _ = std::fs::remove_file(&backup);
-
         println!("==> Rebuilding the copy from the current Conductor");
-        devapp::build(&devapp::Options {
+        let copy = devapp::Options {
             src: opts.src.clone(),
             dst: opts.app.clone(),
             id: opts.id.clone(),
             force: true,
-        })?;
+            mode: opts.mode,
+        };
+        if electron_rebuild {
+            crate::electron::rebuild(&copy)?;
+        } else {
+            devapp::build(&copy)?;
+        }
     }
 
-    println!("==> Injecting the account panel");
-    crate::cmd_patch_app(&opts.app, false)?;
+    if !electron_rebuild {
+        println!("==> Injecting the account panel");
+        crate::cmd_patch_app(&opts.app, false)?;
+    }
 
     if opts.launch {
         println!("==> Relaunching with a scrubbed environment");
@@ -80,8 +122,11 @@ pub fn run(opts: &Options) -> Result<(), String> {
             cmd.env_remove(key);
         }
         cmd.arg("-a").arg(&opts.app);
-        let ok = cmd.status().map(|s| s.success()).unwrap_or(false);
-        println!("    {}", if ok { "launched" } else { "launch failed" });
+        let status = cmd.status().map_err(|e| format!("relaunch: {e}"))?;
+        if !status.success() {
+            return Err("verified copy was rebuilt but macOS could not relaunch it".into());
+        }
+        println!("    launched");
     } else {
         println!("==> Not relaunching");
         println!("    Scrub the environment when you do, or agents get exit code 70:");
@@ -110,7 +155,8 @@ fn scrubbed_launch(app: &Path) -> String {
         .map(|key| format!("-u {key}"))
         .collect::<Vec<String>>()
         .join(" ");
-    format!("env {scrub} open -a '{}'", app.display())
+    let quoted = app.to_string_lossy().replace('\'', "'\\''");
+    format!("env {scrub} open -a '{quoted}'")
 }
 
 /// Quits the copy, and nothing else.
@@ -123,7 +169,11 @@ fn scrubbed_launch(app: &Path) -> String {
 /// Nothing is resolved by name or identifier now. The process list is read, and
 /// only processes whose executable is inside this bundle are signalled.
 fn quit(app: &Path) {
-    let inner = app.join("Contents/MacOS/");
+    let inner = if crate::electron::is_app(app) {
+        app.join("Contents/")
+    } else {
+        app.join("Contents/MacOS/")
+    };
     let mut pids = pids_under(&inner);
     if pids.is_empty() {
         println!("    not running");

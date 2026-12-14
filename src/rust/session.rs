@@ -107,10 +107,18 @@ pub enum Current {
 /// a couple of seconds of each other: both are plausibly on screen, and picking
 /// one would silently pin the wrong conversation.
 pub fn current(agent: &str, dir: &Path) -> Current {
-    if let Some(open) = crate::places::active_session(agent, dir) {
+    let Ok(workspace) = crate::workspace_schema::route_root(dir) else {
+        return Current::Ambiguous(2);
+    };
+    if let Some(open) = crate::places::active_session(agent, &workspace) {
         return Current::Chat(open);
     }
-    let found = transcripts(agent, dir);
+    /* The isolated Electron copy must not infer a chat from shared agent
+     * transcript directories belonging to another Conductor installation. */
+    if crate::electron::copy_database().is_some() {
+        return Current::Idle;
+    }
+    let found = transcripts(agent, &workspace);
     let Some(newest) = found.first() else {
         return Current::Idle;
     };
@@ -253,7 +261,7 @@ pub fn target(agent: &str, dir: &Path, arg: Option<&String>) -> Result<String, S
 pub fn print_workspace(chat: &str) -> Result<(), String> {
     let chat = id::session(chat).ok_or("that is not a session id")?;
     let sql = format!(
-        "select w.workspace_path from sessions s join workspaces w on w.id = s.workspace_id \
+        "select w.workspace_path from hats_sessions s join hats_workspaces w on w.hats_id = s.hats_workspace_id \
          where s.id = '{chat}' or s.claude_session_id = '{chat}'"
     );
     if let Some(path) = crate::places::rows(&sql)
