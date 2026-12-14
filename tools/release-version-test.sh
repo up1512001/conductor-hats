@@ -53,8 +53,8 @@ grep -Fx '## 97.98.99' CHANGELOG.md
 grep -Fx "## $VERSION" CHANGELOG.md
 
 cp CHANGELOG.md complete-notes.md
-printf '## Unreleased\n\n' > CHANGELOG.md
-cat complete-notes.md >> CHANGELOG.md
+awk '!inserted && /^## / { print "## Unreleased\n"; inserted=1 } { print }' \
+  complete-notes.md > CHANGELOG.md
 test "$(bash tools/release-version.sh v97.99.0 --prepare)" = stable
 grep -A 2 -Fx '## 97.99.0' CHANGELOG.md | grep -Fx 'Tagged release of the current source.'
 
