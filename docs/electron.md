@@ -135,8 +135,9 @@ Team ID (macOS 27 can otherwise abort at launch despite valid signatures).
 This relaxes library-loading protection only for the modified copy, not the
 original app or the operating system. Verification checks the exception and
 the original JIT entitlement. Back up the development copy before experimenting.
-The launch smoke test currently runs on GitHub's macOS 26 ARM64 image; actual
-macOS 27 desktop acceptance remains necessary.
+The native CI job targets GitHub's Apple Silicon xcode-27 image and checks the
+macOS 27 major version explicitly. Signed-in desktop and Keychain acceptance
+on a real user account remain necessary.
 
 `hats revert` restores its isolated frontend, `hats repatch` rebuilds it from
 the current production release, and `hats assets` reads renderer assets.

@@ -53,13 +53,17 @@ jobs:
           "$RUNNER_TEMP/hats-set-version" --check
 
   test:
-    runs-on: macos-latest
+    runs-on: xcode-27
     timeout-minutes: 20
     steps:
-      - name: Verify Apple Silicon runner
+      - name: Verify Apple Silicon macOS 27 runner
         run: |
           sw_vers
           test "$(uname -m)" = arm64
+          test "$(sw_vers -productVersion | cut -d. -f1)" = 27
+          rustc --version
+          cargo --version
+          cargo clippy --version
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with:
