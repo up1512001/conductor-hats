@@ -250,12 +250,11 @@ jobs:
             if test "$(cat "$MARKER" 2>/dev/null || true)" = hats-electron-smoke-ok; then
               break
             fi
-            kill -0 "$APP_PID" || { echo "Electron exited before the renderer probe completed"; tail -n 80 "$RUNNER_TEMP/hats-electron-launch.log"; exit 1; }
+            kill -0 "$APP_PID" || { echo "Electron exited before the renderer probe completed"; exit 1; }
             sleep 1
           done
           if ! test "$(cat "$MARKER" 2>/dev/null || true)" = hats-electron-smoke-ok; then
             echo "Renderer smoke last stage: $(cat "$MARKER" 2>/dev/null || echo not-started)"
-            tail -n 80 "$RUNNER_TEMP/hats-electron-launch.log"
             exit 1
           fi
           test -d "$HOME/Library/Application Support/com.conductor.app.hats"
@@ -265,6 +264,7 @@ jobs:
           kill -TERM "$APP_PID" 2>/dev/null || true
           wait "$APP_PID" 2>/dev/null || true
           trap - EXIT
+          "$HATS" signin --end
           bash tools/electron-runner-check.sh upgrade "$REFERENCE_APP" "$DEV" "$HATS"
           "$HATS" revert --app "$DEV"
           "$HATS" patch --app "$DEV"

@@ -78,7 +78,10 @@ versions, stock data and credentials are not modified. `hats verify` also
 checks the initialized isolated runner cache, but does not claim a running
 process or authenticated session. CI exercises both a clean first launch and
 an upgrade with a deliberately mismatched cached library, preserving the
-vendor-created database and existing log.
+vendor-created database and existing log. On an isolated signed-out copy, CI
+also clicks the vendor's normal Sign up button and checks the browser handoff
+state without creating an account, completing sign-in, or collecting tokens.
+Actual authenticated use remains a separate acceptance test.
 
 Electron re-signing does not clear, copy, unlock or change Keychain items.
 The legacy reset-keychain command refuses Electron bundles. If an older
