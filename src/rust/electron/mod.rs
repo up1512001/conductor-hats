@@ -5,6 +5,7 @@ mod bundle;
 mod data_path;
 mod identity;
 mod mode;
+mod native_keychain;
 mod scope;
 mod scripts;
 mod shared_layout;

@@ -1,6 +1,7 @@
 //! Re-sign Electron code inside out, retaining its existing entitlements and flags.
 
 use std::path::{Path, PathBuf};
+
 use super::{is_mach_o, run, Scratch};
 use crate::devapp;
 
@@ -223,9 +224,7 @@ mod tests {
 
     #[test]
     fn requires_boolean_true_not_just_the_entitlement_name() {
-        let xml = |value: &str| {
-            format!("<dict><key>{LIBRARY_VALIDATION}</key>\n{value}</dict>")
-        };
+        let xml = |value: &str| format!("<dict><key>{LIBRARY_VALIDATION}</key>\n{value}</dict>");
         assert!(entitlement_enabled(
             xml("<true />").as_bytes(),
             LIBRARY_VALIDATION

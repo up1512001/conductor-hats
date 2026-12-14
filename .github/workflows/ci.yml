@@ -137,7 +137,11 @@ jobs:
           DEV="$RUNNER_TEMP/Conductor Dev.app"
           ARCHIVE="$REFERENCE_APP/Contents/Resources/app.asar"
           BEFORE="$(shasum -a 256 "$ARCHIVE")"
+          NATIVE=Contents/Resources/conductor-native-server
+          STOCK_NATIVE="$(shasum -a 256 "$REFERENCE_APP/$NATIVE")"
           "$HATS" dev-app --src "$REFERENCE_APP" --app "$DEV"
+          NATIVE_CD_HASH="$(codesign -dv --verbose=4 "$DEV/$NATIVE" 2>&1 | sed -n 's/^CDHash=//p')"
+          test -n "$NATIVE_CD_HASH"
           for field in CFBundleName CFBundleDisplayName CFBundleExecutable; do
             original="$(/usr/libexec/PlistBuddy -c "Print :$field" "$REFERENCE_APP/Contents/Info.plist" 2>/dev/null || true)"
             copied="$(/usr/libexec/PlistBuddy -c "Print :$field" "$DEV/Contents/Info.plist" 2>/dev/null || true)"
@@ -186,6 +190,21 @@ jobs:
           "$HATS" revert --app "$DEV"
           "$HATS" patch --app "$DEV"
           "$HATS" verify --app "$DEV"
+          # The original signed backend must remain untouched. An old copy
+          # retaining its production Keychain templates must fail verification.
+          test "$NATIVE_CD_HASH" = "$(codesign -dv --verbose=4 "$DEV/$NATIVE" 2>&1 | sed -n 's/^CDHash=//p')"
+          cp "$REFERENCE_APP/$NATIVE" "$DEV/$NATIVE"
+          codesign --force --sign - --preserve-metadata=entitlements,flags "$DEV"
+          codesign --verify --deep --strict "$DEV"
+          if "$HATS" verify --app "$DEV" > "$RUNNER_TEMP/keychain-check.log" 2>&1; then
+            echo "verify accepted an isolated copy using production Keychain templates"
+            exit 1
+          fi
+          grep -F 'isolated native Keychain namespace missing' "$RUNNER_TEMP/keychain-check.log"
+          "$HATS" repatch --src "$REFERENCE_APP" --app "$DEV" --no-launch
+          "$HATS" verify --app "$DEV"
+          test "$NATIVE_CD_HASH" = "$(codesign -dv --verbose=4 "$DEV/$NATIVE" 2>&1 | sed -n 's/^CDHash=//p')"
+          test "$STOCK_NATIVE" = "$(shasum -a 256 "$REFERENCE_APP/$NATIVE")"
           test "$BEFORE" = "$(shasum -a 256 "$ARCHIVE")"
           codesign --verify --strict "$REFERENCE_APP"
 

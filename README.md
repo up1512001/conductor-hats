@@ -43,8 +43,8 @@ macOS, a supported Conductor release, and Claude Code or Codex already working
 inside it. The native Hats binary uses standard macOS tools; Node and Rust are
 needed only to build from source. The Electron integration workflow targets
 Conductor 0.105.0 on Apple Silicon. The 0.8.0 beta distributes ARM64 binaries
-only; earlier stable releases are unchanged. Later Conductor releases must
-pass the archive and identity checks. The beta supports isolated mode and an experimental shared-data mode on
+only; earlier stable releases are unchanged. Electron Keychain isolation currently requires the pinned 0.105.0 native
+server; unrecognized releases are refused. The beta supports isolated mode and an experimental shared-data mode on
 the exact pinned release. See [the Electron notes](docs/electron.md) for
 backup precautions, limitations and remaining acceptance checks.
 

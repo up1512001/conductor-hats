@@ -50,10 +50,22 @@ global `~/.conductor/settings.toml` routing configuration are shared with the
 normal installation. Turning routing on or off changes that global setting.
 Hats saves preexisting executable overrides and restores them on uninstall,
 without undoing a later user edit. A preexisting custom /account command is
-left untouched. Only use the copy
-with accounts for which you have authorization. The copy needs its own login. Electron re-signing does not clear Keychain
-items, and the legacy reset-keychain command refuses Electron bundles. Use the
-application's normal sign-out control instead.
+left untouched. Only use the copy with accounts for which you have authorization.
+Isolated mode requires its own Conductor login. For the pinned ARM64 0.105.0
+native server, Hats verifies the original SHA-256 fingerprint and substitutes
+both encoded settings and secrets service prefixes with the separate
+`com.conductor.hat` namespace (a same-length identifier, distinct from the
+Tauri development namespace). The Electron app and data directory still use
+`com.conductor.app.hats`. Unknown native server versions fail closed rather
+than risk using production credentials. Shared mode retains the vendor's
+original signed native server and namespace instead.
+Electron re-signing does not clear, copy, unlock or change Keychain items.
+The legacy reset-keychain command refuses Electron bundles. If an older
+isolated beta asks for access to `com.conductor.app.production.settings`,
+deny the prompt, quit the copy, and rebuild with the corrected CLI using
+`hats repatch --isolated` (without `--keep-app`). Do not grant the copy access
+to stock credentials. The static namespace and signature tests do not replace
+real signed-in desktop and Keychain acceptance testing.
 
 ### Existing workspaces: experimental shared mode
 
