@@ -202,29 +202,35 @@ fn checkout_ownership_resolves_a_workspace_without_a_root_path() {
         "claude-router-id"
     );
     assert_eq!(
-        s.hats_env(&["resolve", "local-ws"], &env).ok().stdout.trim(),
+        s.hats_env(&["resolve", "local-ws"], &env)
+            .ok()
+            .stdout
+            .trim(),
         ws
     );
     s.hats_env(&["workspaces"], &env).ok().says("ws-a");
     let listed = s.hats_env(&["chats", "--json"], &env).ok().json();
-    assert!(listed.as_array().unwrap().iter().any(|chat| {
-        chat["session"] == "claude-tab" && chat["path"] == ws.as_str()
-    }));
+    assert!(listed
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|chat| { chat["session"] == "claude-tab" && chat["path"] == ws.as_str() }));
     sql(
         &db,
         "insert into workspace_checkouts values('local-ws','/tmp/second-checkout')",
     );
-    assert!(
-        s.hats_env(&["resolve", "local-ws"], &env)
-            .ok()
-            .stdout
-            .trim()
-            .is_empty()
-    );
+    assert!(s
+        .hats_env(&["resolve", "local-ws"], &env)
+        .ok()
+        .stdout
+        .trim()
+        .is_empty());
     let listed = s.hats_env(&["chats", "--json"], &env).ok().json();
-    assert!(listed.as_array().unwrap().iter().any(|chat| {
-        chat["session"] == "claude-tab" && chat["path"] == ""
-    }));
+    assert!(listed
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|chat| { chat["session"] == "claude-tab" && chat["path"] == "" }));
 }
 
 #[test]
