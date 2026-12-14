@@ -44,6 +44,10 @@ jobs:
           node --test tools/project-route.test.mjs tools/electron-scope.test.mjs
       - name: Rust formatting
         run: cargo fmt --all -- --check
+      - name: Test native namespace layout without macOS
+        run: |
+          rustc --edition=2021 --test src/rust/electron/native_keychain_layout.rs -o "$RUNNER_TEMP/hats-native-layout"
+          "$RUNNER_TEMP/hats-native-layout"
       - name: Repository hygiene and version checks
         run: |
           export CARGO_MANIFEST_DIR="$GITHUB_WORKSPACE"
