@@ -66,7 +66,8 @@ fn curl(limit: u64) -> Command {
 
 fn select(release: Release, request: &Request) -> Result<Version, String> {
     let version = Version::parse(&release.tag_name)?;
-    if release.tag_name != version.tag || release.draft || release.prerelease != version.prerelease {
+    if release.tag_name != version.tag || release.draft || release.prerelease != version.prerelease
+    {
         return Err("release is a draft or has an unsupported version tag".into());
     }
     match request {
@@ -101,9 +102,9 @@ pub(super) fn resolve(repo: &str, request: &Request) -> Result<Version, String> 
     };
     let url = format!("https://api.github.com/{endpoint}");
     let data = output(curl(1024 * 1024).arg(&url)).or_else(|_| {
-        output(Command::new("gh").args(["api", "--hostname", "github.com", &endpoint])).map_err(|e| {
-            format!("cannot read release metadata; check connection or gh auth login: {e}")
-        })
+        output(Command::new("gh").args(["api", "--hostname", "github.com", &endpoint])).map_err(
+            |e| format!("cannot read release metadata; check connection or gh auth login: {e}"),
+        )
     })?;
     if data.stdout.len() > 1024 * 1024 {
         return Err("release metadata exceeds the size limit".into());
