@@ -64,8 +64,11 @@ jobs:
         run: cargo fmt --all -- --check
       - name: Repository hygiene and version checks
         run: |
-          cargo test --locked --test hygiene
-          cargo run --locked --example set-version -- --check
+          export CARGO_MANIFEST_DIR="$GITHUB_WORKSPACE"
+          rustc --edition=2021 --test tests/hygiene.rs -o "$RUNNER_TEMP/hats-hygiene"
+          "$RUNNER_TEMP/hats-hygiene"
+          rustc --edition=2021 examples/set-version.rs -o "$RUNNER_TEMP/hats-set-version"
+          "$RUNNER_TEMP/hats-set-version" --check
 
   checks:
     needs: portable
