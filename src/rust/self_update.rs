@@ -77,13 +77,14 @@ fn reject_downgrade(current: &Version, target: &Version, request: &Request) -> R
 }
 
 fn repository() -> Result<String, String> {
-    let repo = std::env::var("CONDUCTOR_HATS_REPO")
-        .unwrap_or_else(|_| "up1512001/conductor-hats".into());
+    let repo =
+        std::env::var("CONDUCTOR_HATS_REPO").unwrap_or_else(|_| "up1512001/conductor-hats".into());
     let valid = |s: &str| {
         !s.is_empty()
             && s != "."
             && s != ".."
-            && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+            && s.bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
     };
     if !repo
         .split_once('/')
@@ -105,12 +106,17 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let target = release::resolve(&repo, &request)?;
     reject_downgrade(&current, &target, &request)?;
     let download = install::Scratch::new(&std::env::temp_dir())?;
-    println!("Checking release {} (installed {}).", target.tag, current.tag);
+    println!(
+        "Checking release {} (installed {}).",
+        target.tag, current.tag
+    );
     let binary = release::download(&repo, &target, download.path())?;
     if install::replace(&binary, &targets, &target, &request)? {
         println!("Hats {} installed.", target.tag);
         println!("Accounts, routes, settings and Conductor were not changed.");
-        println!("Restart the mobile listener and repatch separately if your Conductor is supported.");
+        println!(
+            "Restart the mobile listener and repatch separately if your Conductor is supported."
+        );
     } else {
         println!("Hats {} is already installed.", target.tag);
     }

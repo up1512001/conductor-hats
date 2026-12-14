@@ -77,7 +77,9 @@ fn select(release: Release, request: &Request) -> Result<Version, String> {
     }
     for (name, limit) in [(ARCHIVE, MAX_ARCHIVE), (CHECKSUM, MAX_CHECKSUM)] {
         let mut matches = release.assets.iter().filter(|a| a.name == name);
-        if !matches.next().is_some_and(|a| a.size > 0 && a.size <= limit)
+        if !matches
+            .next()
+            .is_some_and(|a| a.size > 0 && a.size <= limit)
             || matches.next().is_some()
         {
             return Err(format!(
@@ -96,8 +98,9 @@ pub(super) fn resolve(repo: &str, request: &Request) -> Result<Version, String> 
     };
     let url = format!("https://api.github.com/{endpoint}");
     let data = output(curl(1024 * 1024).arg(&url)).or_else(|_| {
-        output(Command::new("gh").args(["api", &endpoint]))
-            .map_err(|e| format!("cannot read release metadata; check connection or gh auth login: {e}"))
+        output(Command::new("gh").args(["api", &endpoint])).map_err(|e| {
+            format!("cannot read release metadata; check connection or gh auth login: {e}")
+        })
     })?;
     let release = serde_json::from_slice(&data.stdout)
         .map_err(|e| format!("invalid release metadata: {e}"))?;
@@ -119,12 +122,23 @@ fn fetch(repo: &str, tag: &str, dir: &Path) -> Result<(), String> {
             output(
                 Command::new("gh")
                     .args([
-                        "release", "download", tag, "--repo", repo, "--pattern", ARCHIVE,
-                        "--pattern", CHECKSUM, "--clobber", "--dir",
+                        "release",
+                        "download",
+                        tag,
+                        "--repo",
+                        repo,
+                        "--pattern",
+                        ARCHIVE,
+                        "--pattern",
+                        CHECKSUM,
+                        "--clobber",
+                        "--dir",
                     ])
                     .arg(dir),
             )
-            .map_err(|e| format!("cannot download {tag}; check release assets or gh auth login: {e}"))?;
+            .map_err(|e| {
+                format!("cannot download {tag}; check release assets or gh auth login: {e}")
+            })?;
             break;
         }
     }
@@ -159,7 +173,11 @@ fn verify_checksum(archive: &Path) -> Result<(), String> {
     checked_size(&checksum, MAX_CHECKSUM)?;
     let body = std::fs::read_to_string(checksum).map_err(|e| e.to_string())?;
     let expected = checksum_record(&body)?;
-    let calculated = output(Command::new("/usr/bin/shasum").args(["-a", "256"]).arg(archive))?;
+    let calculated = output(
+        Command::new("/usr/bin/shasum")
+            .args(["-a", "256"])
+            .arg(archive),
+    )?;
     let text = String::from_utf8_lossy(&calculated.stdout);
     let actual = text.split_whitespace().next().unwrap_or_default();
     if !actual.eq_ignore_ascii_case(expected) {
@@ -226,66 +244,5 @@ pub(super) fn download(repo: &str, version: &Version, dir: &Path) -> Result<Path
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn fixture(tag: &str, prerelease: bool, assets: bool) -> Release {
-        Release {
-            tag_name: tag.into(),
-            draft: false,
-            prerelease,
-            assets: if assets {
-                vec![
-                    Asset {
-                        name: ARCHIVE.into(),
-                        size: 1024,
-                    },
-                    Asset {
-                        name: CHECKSUM.into(),
-                        size: 128,
-                    },
-                ]
-            } else {
-                Vec::new()
-            },
-        }
-    }
-
-    #[test]
-    fn latest_requires_stable_release_with_both_assets() {
-        assert!(select(fixture("v0.8.0", false, true), &Request::Latest).is_ok());
-        assert!(select(fixture("v0.8.0", false, false), &Request::Latest).is_err());
-        assert!(select(fixture("v0.8.0-beta", true, true), &Request::Latest).is_err());
-    }
-
-    #[test]
-    fn exact_version_accepts_beta_but_not_another_tag_or_draft() {
-        let request = Request::Exact(Version::parse("0.8.0-beta").unwrap());
-        assert!(select(fixture("v0.8.0-beta", true, true), &request).is_ok());
-        assert!(select(fixture("v0.8.0", false, true), &request).is_err());
-        let mut draft = fixture("v0.8.0-beta", true, true);
-        draft.draft = true;
-        assert!(select(draft, &request).is_err());
-    }
-
-    #[test]
-    fn checksum_rejects_other_files_and_multiple_records() {
-        let hash = "a".repeat(64);
-        assert_eq!(checksum_record(&format!("{hash}  {ARCHIVE}\n")).unwrap(), hash);
-        assert!(checksum_record(&format!("{hash}  ../other\n")).is_err());
-        assert!(checksum_record(&format!("{hash}  {ARCHIVE}\n{hash}  other\n")).is_err());
-        assert!(checksum_record(&format!("abc  {ARCHIVE}\n")).is_err());
-    }
-
-    #[test]
-    fn refuses_tampered_archive_before_extraction() {
-        let dir = super::super::install::Scratch::new(&std::env::temp_dir()).unwrap();
-        let archive = dir.path().join(ARCHIVE);
-        std::fs::write(&archive, b"tampered").unwrap();
-        std::fs::write(dir.path().join(CHECKSUM), format!("{}  {ARCHIVE}\n", "0".repeat(64)))
-            .unwrap();
-        let version = Version::parse("0.8.0-beta").unwrap();
-        assert!(unpack_verified(&archive, &version, dir.path()).is_err());
-        assert!(!dir.path().join("hats").exists());
-    }
-}
+#[path = "update_release_tests.rs"]
+mod tests;
