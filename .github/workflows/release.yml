@@ -35,8 +35,7 @@ jobs:
           printf 'tag=%s\nchannel=%s\n' "$TAG" "$CHANNEL" >> "$GITHUB_OUTPUT"
 
   validate:
-    needs: metadata
-    uses: ./.github/workflows/electron-inspect.yml
+    uses: ./.github/workflows/ci.yml
 
   publish:
     needs: [metadata, validate]

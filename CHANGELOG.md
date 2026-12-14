@@ -34,7 +34,8 @@ authenticated desktop and phone acceptance are still required.
   copy-scoped read commands from resolving a linked stock database.
 - Bind shared-mode mobile access to the running patched native process and
   separate isolated Electron message, control and new-chat queues.
-- Run portable CI checks on Linux before required macOS ARM64 native validation.
+- Run portable Linux checks alongside a single macOS ARM64 job, with both
+  required to pass before release publication.
 - Add verified CLI updates with `hats update` (latest stable) and
   `hats update --version VERSION` (exact release), including explicit beta
   selection and downgrades. Preserve accounts, routes and routing settings.

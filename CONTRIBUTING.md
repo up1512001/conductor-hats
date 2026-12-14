@@ -77,15 +77,16 @@ pnpm typecheck
 Zero findings is the bar in each: clippy runs with `-D warnings`, and shellcheck
 exits non-zero on info-level notes too.
 
-Conductor is macOS only. `.github/workflows/electron-inspect.yml` runs portable
-checks on Linux and requires them to pass before native tests on the current
-GitHub-hosted macOS ARM64 image (`macos-latest`). The native job verifies its
-architecture before building or testing; Intel is not a release target.
-Feature branches are validated by their pull request rather than a duplicate
-push workflow in the fork. Use the manual Electron compatibility workflow to
-validate a branch without a pull request. The same full validation remains
-mandatory for release publication. The legacy `.github/workflows/ci.yml` also
-runs on macOS. Linux is a CI host, not a supported distribution target.
+Conductor is macOS only. `.github/workflows/ci.yml` runs Linux portable checks
+and a single native macOS job in parallel. The native `test` job uses the current
+GitHub-hosted ARM64 image (`macos-latest`) and checks its architecture before
+building. It runs the Rust suite, verifies the CLI package, and exercises the
+pinned official Electron app. The final `checks` job requires both jobs to pass.
+Linux is a CI host, not a supported distribution target; Intel is not a release
+target. Feature branches use pull request CI rather than duplicate fork push
+runs. Use manual CI or the Electron compatibility workflow to validate a branch
+without a pull request. Release publication calls the same complete CI workflow
+and requires successful release metadata validation as well.
 
 ## Cutting a release
 

@@ -137,8 +137,9 @@ by copy path and source version. The Electron panel
 scopes every CLI call to its own database. Isolated Electron has separate
 message, control and new-chat queues. In shared mode, mobile pairing belongs to
 the running patched native process, not just the stock database path; when it
-exits or the binding expires, pair again. Portable Linux CI checks must pass
-before macOS ARM64 native checks, and only the tested CLI archive is published.
+exits or the binding expires, pair again. The CI workflow runs portable Linux
+checks and one native ARM64 macOS job in parallel. Both must pass before the
+release publishes the tested CLI archive.
 
 ## Feature verification
 
