@@ -31,10 +31,7 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
             TAG="$GITHUB_REF_NAME"
           fi
-          CHANNEL="$(bash tools/release-version.sh "$TAG")"
-          export CARGO_MANIFEST_DIR="$GITHUB_WORKSPACE"
-          rustc --edition=2021 examples/set-version.rs -o "$RUNNER_TEMP/hats-set-version"
-          "$RUNNER_TEMP/hats-set-version" --check
+          CHANNEL="$(bash tools/release-version.sh "$TAG" --prepare)"
           awk -v version="${TAG#v}" '
             $0 == "## " version { found=1; next }
             found && /^## / { exit }
@@ -46,6 +43,8 @@ jobs:
   validate:
     needs: metadata
     uses: ./.github/workflows/ci.yml
+    with:
+      release_tag: ${{ needs.metadata.outputs.tag }}
 
   publish:
     needs: [metadata, validate]
@@ -74,6 +73,7 @@ jobs:
           CHANNEL: ${{ needs.metadata.outputs.channel }}
         run: |
           set -euo pipefail
+          test "$(bash tools/release-version.sh "$TAG" --prepare)" = "$CHANNEL"
           awk -v version="${TAG#v}" '
             $0 == "## " version { found=1; next }
             found && /^## / { exit }

@@ -3,9 +3,9 @@
 //!   cargo run --example set-version -- 0.4.0     set it
 //!   cargo run --example set-version -- --check   report each file, fail on skew
 //!
-//! The version lives in four files. They ship together, so a skew between them
-//! is a bug, and tests/hygiene.rs asserts they match. This is what keeps that
-//! true without anyone having to remember all four.
+//! Keep the CLI, panel, manifests, lockfile and changelog in agreement.
+//! Release builds call this tool in a disposable checkout, without changing
+//! the tagged commit or resolving any new dependencies.
 //!
 //! An example rather than a binary, so a release build never carries it.
 
@@ -67,11 +67,36 @@ fn changelog() -> Option<String> {
         .find(|entry| entry.starts_with(|c: char| c.is_ascii_digit()))
 }
 
+fn lock_version() -> Option<String> {
+    let body = std::fs::read_to_string(root().join("Cargo.lock")).ok()?;
+    let mut entries = body.split("[[package]]\n").filter_map(|entry| {
+        if !entry.lines().any(|line| line == "name = \"hats\"") {
+            return None;
+        }
+        entry.lines().find_map(|line| {
+            Some(
+                line.strip_prefix("version = \"")?
+                    .strip_suffix('"')?
+                    .to_string(),
+            )
+        })
+    });
+    let version = entries.next()?;
+    if entries.next().is_some() {
+        return None;
+    }
+    Some(version)
+}
+
 fn report() -> Vec<(String, String)> {
     let mut found: Vec<(String, String)> = FIELDS
         .iter()
         .map(|f| (f.file.to_string(), read(f).unwrap_or_else(|| "?".into())))
         .collect();
+    found.push((
+        "Cargo.lock".into(),
+        lock_version().unwrap_or_else(|| "?".into()),
+    ));
     found.push((
         "CHANGELOG.md".into(),
         changelog().unwrap_or_else(|| "?".into()),
@@ -88,7 +113,7 @@ fn check() -> Result<String, String> {
     versions.sort();
     versions.dedup();
     match versions.as_slice() {
-        [one] => Ok((*one).clone()),
+        [one] if one.as_str() != "?" => Ok((*one).clone()),
         _ => Err("versions disagree".into()),
     }
 }
@@ -141,6 +166,23 @@ fn set(new: &str) -> Result<(), String> {
         ));
     }
 
+    let current = check()?;
+    if current == new {
+        return Ok(());
+    }
+    let changelog_path = root().join("CHANGELOG.md");
+    let notes = std::fs::read_to_string(&changelog_path).map_err(|e| e.to_string())?;
+    if notes.lines().any(|line| line == format!("## {new}")) {
+        return Err(format!("changelog already contains release {new}"));
+    }
+    let lock_path = root().join("Cargo.lock");
+    let lock = std::fs::read_to_string(&lock_path).map_err(|e| e.to_string())?;
+    let before = format!("name = \"hats\"\nversion = \"{current}\"");
+    if lock.matches(&before).count() != 1 {
+        return Err("cannot locate the unique hats lockfile entry".into());
+    }
+    let after = format!("name = \"hats\"\nversion = \"{new}\"");
+
     for field in &FIELDS {
         let path = root().join(field.file);
         let prefix = field.prefix;
@@ -152,20 +194,24 @@ fn set(new: &str) -> Result<(), String> {
         )?;
     }
 
-    let changelog_path = root().join("CHANGELOG.md");
-    match rewrite(
-        &changelog_path,
-        |line| line == "## Unreleased",
-        &format!("## {new}"),
-    ) {
-        Ok(()) => println!("CHANGELOG: '## Unreleased' is now '## {new}'"),
-        Err(_) => eprintln!("CHANGELOG: no '## Unreleased' heading, add one for the next release"),
+    std::fs::write(&lock_path, lock.replacen(&before, &after, 1))
+        .map_err(|e| e.to_string())?;
+    if notes.lines().any(|line| line == "## Unreleased") {
+        rewrite(
+            &changelog_path,
+            |line| line == "## Unreleased",
+            &format!("## {new}"),
+        )?;
+    } else {
+        let first_release = notes
+            .lines()
+            .find(|line| line.starts_with("## "))
+            .ok_or("no release heading in changelog")?;
+        let heading =
+            format!("## {new}\n\nTagged release of the current source.\n\n{first_release}");
+        std::fs::write(&changelog_path, notes.replacen(first_release, &heading, 1))
+            .map_err(|e| e.to_string())?;
     }
-
-    let _ = std::process::Command::new("cargo")
-        .args(["update", "--workspace", "--quiet"])
-        .current_dir(root())
-        .status();
     Ok(())
 }
 
