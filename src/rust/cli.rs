@@ -206,9 +206,11 @@ pub fn run(cmd: &str, rest: &[String]) -> Result<(), String> {
             let agent = agent_of(positional.get(1)).unwrap_or_else(|_| "claude".into());
             match session::current(&agent, &dir) {
                 session::Current::Chat(s) => println!("{s}"),
-                session::Current::Idle => println!("(no chat active here recently)"),
+                session::Current::Idle => println!("(no chat active or identifiable for {agent})"),
                 session::Current::Ambiguous(n) => {
-                    println!("(ambiguous: {n} chats written at once)")
+                    println!(
+                        "(ambiguous: {n} possible chats or workspace owners; pass a session ID)"
+                    )
                 }
             }
             Ok(())

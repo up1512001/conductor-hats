@@ -94,28 +94,21 @@ pub enum Current {
     Ambiguous(usize),
 }
 
-/// The chat on screen in this workspace.
-///
-/// Conductor's own record comes first: it stores the selected chat against the
-/// workspace, so there is nothing to infer. It is right while the workspace is
-/// idle, right when two chats answer at once, and right for a conversation whose
-/// transcript is named something else after a compaction.
-///
-/// The scan below stays as the fallback, for a Conductor with no database to
-/// read, no `sessions` table, or no `sqlite3` to read it with. It infers the chat
-/// from transcript timestamps, and refuses to choose when two were written within
-/// a couple of seconds of each other: both are plausibly on screen, and picking
-/// one would silently pin the wrong conversation.
+/// Resolve a provider in the workspace, or refuse ambiguous same-provider tabs.
 pub fn current(agent: &str, dir: &Path) -> Current {
     let Ok(workspace) = crate::workspace_schema::route_root(dir) else {
         return Current::Ambiguous(2);
     };
-    if let Some(open) = crate::places::active_session(agent, &workspace) {
-        return Current::Chat(open);
+    use crate::chat_target::Lookup;
+    match crate::chat_target::lookup(agent, &workspace) {
+        Lookup::Chat(id) => return Current::Chat(id),
+        Lookup::Empty => return Current::Idle,
+        Lookup::Ambiguous(n) => return Current::Ambiguous(n),
+        Lookup::Unknown => {}
     }
-    /* The isolated Electron copy must not infer a chat from shared agent
-     * transcript directories belonging to another Conductor installation. */
-    if crate::electron::copy_database().is_some() {
+    /* Claude's transcript tree cannot identify Codex. Scoped Electron commands
+     * must not infer a chat from another copy's transcripts. */
+    if agent != "claude" || crate::electron::copy_database().is_some() {
         return Current::Idle;
     }
     let found = transcripts(agent, &workspace);
@@ -238,20 +231,18 @@ pub fn unpin(agent: &str, session: &str) -> Result<(), String> {
 /// chat currently being written to.
 pub fn target(agent: &str, dir: &Path, arg: Option<&String>) -> Result<String, String> {
     if let Some(given) = arg {
-        return id::session(given)
-            .map(str::to_string)
-            .ok_or_else(|| format!("'{given}' is not a session id"));
+        let given = id::session(given).ok_or_else(|| format!("'{given}' is not a session id"))?;
+        return Ok(crate::chat_target::named(agent, given)?.unwrap_or_else(|| given.to_string()));
     }
     match current(agent, dir) {
-        Current::Chat(s) => Ok(s),
-        Current::Idle => Err(
-            "no chat has been active in this workspace recently, so there is none to pin.\n\
-             Open the chat you mean, send a message, and try again."
-                .into(),
-        ),
+        Current::Chat(s) => Ok(crate::chat_target::named(agent, &s)?.unwrap_or(s)),
+        Current::Idle => Err(format!(
+            "could not identify a {agent} tab in this workspace.\n\
+             Run hats chats --json to find its session ID, then pass it explicitly."
+        )),
         Current::Ambiguous(n) => Err(format!(
-            "{n} chats in this workspace were written to at the same moment, so which one \
-             you mean is a guess.\nPass the session id explicitly."
+            "{n} possible {agent} chats or workspace owners; the shared terminal cannot choose safely.\n\
+             Run hats chats --json and pass the intended session ID explicitly."
         )),
     }
 }
@@ -261,7 +252,7 @@ pub fn target(agent: &str, dir: &Path, arg: Option<&String>) -> Result<String, S
 pub fn print_workspace(chat: &str) -> Result<(), String> {
     let chat = id::session(chat).ok_or("that is not a session id")?;
     let sql = format!(
-        "select w.workspace_path from hats_sessions s join hats_workspaces w on w.hats_id = s.hats_workspace_id \
+        "select w.hats_path from hats_sessions s join hats_paths w on w.hats_id = s.hats_workspace_id \
          where s.id = '{chat}' or s.claude_session_id = '{chat}'"
     );
     if let Some(path) = crate::places::rows(&sql)

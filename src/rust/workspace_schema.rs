@@ -76,6 +76,7 @@ pub fn prepare(db: &Path, sql: &str, mode: &str) -> Option<String> {
         && !sql.contains("hats_sessions")
         && !sql.contains("hats_groups")
         && !sql.contains("hats_checkouts")
+        && !sql.contains("hats_paths")
     {
         return Some(sql.to_string());
     }
@@ -101,6 +102,7 @@ pub fn prepare(db: &Path, sql: &str, mode: &str) -> Option<String> {
     if sql.contains("hats_workspace_links")
         || sql.contains("hats_sessions")
         || sql.contains("hats_checkouts")
+        || sql.contains("hats_paths")
     {
         views.push(
             "hats_workspace_links as (select source_id, min(workspace_id) as workspace_id \
@@ -119,7 +121,7 @@ pub fn prepare(db: &Path, sql: &str, mode: &str) -> Option<String> {
     if sql.contains("hats_groups") {
         views.push(group_view(db, mode, project)?);
     }
-    if sql.contains("hats_checkouts") {
+    if sql.contains("hats_checkouts") || sql.contains("hats_paths") {
         let checkouts = if project {
             columns(db, "workspace_checkouts", mode)?
         } else {
@@ -131,8 +133,7 @@ pub fn prepare(db: &Path, sql: &str, mode: &str) -> Option<String> {
                  from main.workspace_checkouts c \
                  join hats_workspace_links l on l.source_id=c.workspace_id \
                  join hats_workspaces w on w.hats_id=l.workspace_id \
-                 where w.state != 'archived' and w.workspace_path is not null \
-                 and c.path is not null)"
+                 where w.state != 'archived' and c.path is not null)"
                     .into(),
             );
         } else {
@@ -142,6 +143,15 @@ pub fn prepare(db: &Path, sql: &str, mode: &str) -> Option<String> {
                     .into(),
             );
         }
+    }
+    if sql.contains("hats_paths") {
+        views.push(
+            "hats_paths as (select w.*, coalesce(nullif(w.workspace_path,''), \
+             (select case when count(distinct c.path)=1 then min(c.path) end \
+              from hats_checkouts c where c.hats_id=w.hats_id and c.path!='')) \
+             as hats_path from hats_workspaces w)"
+                .into(),
+        );
     }
     Some(format!("with {} {sql}", views.join(", ")))
 }
@@ -163,7 +173,8 @@ pub fn checkout_owner(dir: &Path) -> CheckoutOwner {
     for db in crate::places::databases() {
         for row in crate::places::query(
             &db,
-            "select json_array(hats_id, workspace_path, path) from hats_checkouts",
+            "select json_array(w.hats_id,w.hats_path,c.path) from hats_checkouts c \
+             join hats_paths w on w.hats_id=c.hats_id",
         ) {
             let Ok([id, root, checkout]) = serde_json::from_str::<[String; 3]>(&row) else {
                 continue;
@@ -224,7 +235,16 @@ pub fn check() -> Result<(), String> {
             "workspace checkouts",
             "select hats_id, workspace_path, path from hats_checkouts limit 0".into(),
         ),
+        (
+            "addressable workspaces",
+            "select hats_id,hats_path from hats_paths limit 0".into(),
+        ),
         ("chat list", crate::chats::CHATS_DETAIL.to_string()),
+        ("tab workspace", crate::chat_target::WORKSPACES.to_string()),
+        (
+            "provider tabs",
+            crate::chat_target::visible_sessions(db, "hats-schema-check"),
+        ),
         (
             "chat route",
             crate::conductor_session::select("'hats-schema-check'"),

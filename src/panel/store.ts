@@ -67,8 +67,9 @@ export function updateTriggers(state: PanelState): void {
 /** Called after every write: reads past the cache and redraws from one read. */
 export function reload(): Promise<void> {
   invalidate();
-  return loadState(true).then((st) => {
-    if (!panel) return;
+  const anchor = panel?.anchor;
+  return loadState(true, anchor?.id === "cma-chip" ? "repository" : "workspace").then((st) => {
+    if (!panel || panel.anchor !== anchor) return;
     panel.state = st;
     rerender();
     refreshTriggers(st);

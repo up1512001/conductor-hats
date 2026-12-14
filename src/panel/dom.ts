@@ -67,6 +67,10 @@ export function pendingChange(p: {
 
 export function primary(state: PanelState): string {
   const providers = state.providers || [];
+  if (state.chatId) {
+    const selected = providers.filter(p => p.session);
+    if (selected.length === 1) return effective(selected[0]!);
+  }
   const claude = providers.filter((p) => p.agent === "claude")[0];
   if (claude && effective(claude)) return effective(claude);
   const any = providers.filter((p) => effective(p))[0];

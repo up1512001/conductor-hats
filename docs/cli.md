@@ -277,3 +277,7 @@ Do not put secrets in shared
 settings, repository files, bug reports, or command output. OAuth logout and
 API credential removal remain separate operations. This change does not migrate
 or modify any existing profile settings or credentials.
+
+### Pinning a tab in a multi-tab workspace
+
+A workspace terminal is shared by all chat tabs. `hats pin <profile>` defaults to Claude; `hats pin <profile> codex` selects Codex. If exactly one open tab of that provider belongs to the workspace, Hats resolves its agent session ID even if the saved active pointer names a different provider. If several tabs of the requested provider exist, use `hats chats --json` and `hats pin <profile> <agent> <session>` to name the intended tab. The visible Electron panel instead requires the current tab identity. Explicit UI session IDs are mapped to their resumed agent IDs; known provider mismatches are refused. The stock and isolated data scopes keep separate pins.

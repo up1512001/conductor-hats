@@ -1,5 +1,4 @@
 name: ci
-
 on:
   push:
     branches: [ main ]
@@ -40,14 +39,14 @@ jobs:
       - name: Lint shell scripts
         run: |
           shellcheck -x --source-path=SCRIPTDIR install.sh
-          shellcheck tools/electron-native-check.sh tools/package-release.sh tools/release-version.sh tools/release-version-test.sh
+          shellcheck tools/electron-native-check.sh tools/electron-runner-check.sh tools/package-release.sh tools/release-version.sh tools/release-version-test.sh
       - name: Build and check the panel
         run: |
           pnpm install --frozen-lockfile
           pnpm typecheck
           pnpm build
           pnpm verify
-          node --test tools/project-route.test.mjs tools/electron-scope.test.mjs
+          node --test tools/project-route.test.mjs tools/electron-scope.test.mjs tools/multi-tab.test.mjs
       - name: Rust formatting
         run: cargo fmt --all -- --check
       - name: Test native namespace layout without macOS
@@ -158,6 +157,7 @@ jobs:
           NATIVE=Contents/Resources/conductor-native-server
           STOCK_NATIVE="$(shasum -a 256 "$REFERENCE_APP/$NATIVE")"
           "$HATS" dev-app --src "$REFERENCE_APP" --app "$DEV"
+          diff -qr "$REFERENCE_APP/Contents/Resources/bin" "$DEV/Contents/Resources/bin"
           NATIVE_CD_HASH="$(codesign -dv --verbose=4 "$DEV/$NATIVE" 2>&1 | sed -n 's/^CDHash=//p')"
           test -n "$NATIVE_CD_HASH"
           for field in CFBundleName CFBundleDisplayName CFBundleExecutable; do
@@ -250,20 +250,22 @@ jobs:
             if test "$(cat "$MARKER" 2>/dev/null || true)" = hats-electron-smoke-ok; then
               break
             fi
-            kill -0 "$APP_PID" || { echo "Electron exited before the renderer probe completed"; tail -n 80 "$RUNNER_TEMP/hats-electron-launch.log"; exit 1; }
+            kill -0 "$APP_PID" || { echo "Electron exited before the renderer probe completed"; exit 1; }
             sleep 1
           done
           if ! test "$(cat "$MARKER" 2>/dev/null || true)" = hats-electron-smoke-ok; then
             echo "Renderer smoke last stage: $(cat "$MARKER" 2>/dev/null || echo not-started)"
-            tail -n 80 "$RUNNER_TEMP/hats-electron-launch.log"
             exit 1
           fi
           test -d "$HOME/Library/Application Support/com.conductor.app.hats"
           test ! -e "$HOME/Library/Application Support/com.conductor.app"
+          bash tools/electron-runner-check.sh live "$REFERENCE_APP"
           bash tools/electron-native-check.sh
           kill -TERM "$APP_PID" 2>/dev/null || true
           wait "$APP_PID" 2>/dev/null || true
           trap - EXIT
+          "$HATS" signin --end
+          bash tools/electron-runner-check.sh upgrade "$REFERENCE_APP" "$DEV" "$HATS"
           "$HATS" revert --app "$DEV"
           "$HATS" patch --app "$DEV"
           "$HATS" verify --app "$DEV"

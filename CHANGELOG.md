@@ -8,6 +8,13 @@ Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+- Resolve provider-specific tabs in shared workspace terminals, reject ambiguous
+  same-provider tabs and cross-provider IDs, and recheck the visible Electron
+  tab before account selection. Never infer Codex sessions from Claude logs.
+- Keep the native runtime and bundled SQLite library vendor-signed. Repair
+  the pinned isolated executable cache without changing user data or Keychain
+  entries, and require native runner liveness and signed-out signup initiation
+  in macOS CI without creating or authenticating an account.
 - Derive release build versions from the selected Git tag, without requiring
   version-bump commits. Validate release metadata before allocating macOS CI.
 - Fix ad-hoc Electron launch signatures for macOS 27 while preserving hardened

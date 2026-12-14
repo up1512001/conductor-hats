@@ -195,21 +195,21 @@ pub fn resign_electron_outer(app: &Path) -> Result<(), String> {
     verify_electron(app)
 }
 
-/// Re-sign the helpers after changing their identifiers; sign all nested code
-/// before sealing the outer application. Never remove Keychain entries.
+/// Sign changed Electron helpers and the isolated native server before sealing
+/// the outer application. Keep independent vendor-signed resources intact.
+/// Never remove Keychain entries.
 pub fn resign_electron_bundle(app: &Path, preserve_native: bool) -> Result<(), String> {
     let mut files = Vec::new();
     let mut bundles = Vec::new();
-    for subdir in ["Contents/Frameworks", "Contents/Resources"] {
-        collect(&app.join(subdir), &mut files, &mut bundles)?;
-    }
+    collect(&app.join("Contents/Frameworks"), &mut files, &mut bundles)?;
     let native = app.join("Contents/Resources/conductor-native-server");
     for file in files {
-        if preserve_native && file == native {
-            crate::sign::verify(&file)?;
-        } else {
-            sign_existing(&file)?;
-        }
+        sign_existing(&file)?;
+    }
+    if preserve_native {
+        crate::sign::verify(&native)?;
+    } else {
+        sign_existing(&native)?;
     }
     bundles.sort_by_key(|p| std::cmp::Reverse(p.components().count()));
     for bundle in bundles {

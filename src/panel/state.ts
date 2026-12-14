@@ -2,6 +2,7 @@
 
 import { acct, q } from "./cli.js";
 import { currentTarget, note } from "./place.js";
+import { fromToolbar } from "./route.js";
 import type { PanelState, Prefer } from "./types.js";
 
 export type { Account, PanelState, Prefer, Provider, Target } from "./types.js";
@@ -19,23 +20,30 @@ const STATE_TTL = 4000;
 let stateCache: PanelState | null = null;
 let stateAt = 0;
 let statePending: Promise<PanelState> | null = null;
-let statePrefer: Prefer | null = null;
-
+let stateKey = "";
 
 export function invalidate(): void {
   stateCache = null;
   stateAt = 0;
-  statePrefer = null;
+  stateKey = "";
+  statePending = null;
+}
+
+function tabKey(prefer: Prefer): string {
+  const at = prefer === "workspace" ? fromToolbar() : null;
+  return JSON.stringify([prefer, at?.workspace || "", at?.session || ""]);
 }
 
 export function loadState(fresh?: boolean, prefer: Prefer = "workspace"): Promise<PanelState> {
-  const same = statePrefer === prefer;
+  const key = tabKey(prefer);
+  const same = stateKey === key;
   if (!fresh && same && stateCache && Date.now() - stateAt < STATE_TTL) {
     return Promise.resolve(stateCache);
   }
   if (statePending && same) return statePending;
-  statePrefer = prefer;
-  statePending = currentTarget(prefer)
+  stateKey = key;
+  stateCache = null;
+  const pending = currentTarget(prefer)
     .then((placed) =>
       acct(
         "json " +
@@ -51,17 +59,22 @@ export function loadState(fresh?: boolean, prefer: Prefer = "workspace"): Promis
     )
     .then(
       (st) => {
-        stateCache = st;
-        stateAt = Date.now();
-        statePending = null;
+        if (statePending === pending) {
+          statePending = null;
+          if (key === tabKey(prefer)) {
+            stateCache = st;
+            stateAt = Date.now();
+          }
+        }
         return st;
       },
-      (e) => {
-        statePending = null;
-        throw e;
+      (err) => {
+        if (statePending === pending) statePending = null;
+        throw err;
       }
     );
-  return statePending;
+  statePending = pending;
+  return pending;
 }
 
 /**
@@ -69,9 +82,19 @@ export function loadState(fresh?: boolean, prefer: Prefer = "workspace"): Promis
  * out second. The window is exact where the CLI is inferring.
  */
 function sessionOf(state: PanelState, agent: string): string {
-  if (state.chatId) return state.chatId;
   const provider = state.providers.filter((p) => p.agent === agent)[0];
   return provider ? provider.session : "";
+}
+
+/** An Electron toolbar action must have one live tab and its own provider. */
+export function canChoose(state: PanelState, agent: string): boolean {
+  if (state.target.kind === "none") return false;
+  if (state.scope === "repository") return true;
+  if (window.__CONDUCTOR_DESKTOP_INTERNALS__) {
+    return !!state.chatId && fromToolbar().session === state.chatId &&
+      !!sessionOf(state, agent) && state.providers.filter(p => p.session).length === 1;
+  }
+  return !state.chatId || !!sessionOf(state, agent);
 }
 
 /**
@@ -117,6 +140,11 @@ export function applyAccount(
   }
 
   const session = sessionOf(state, agent);
+  if (!canChoose(state, agent)) {
+    return Promise.reject(new Error(
+      "Select the intended chat tab and its provider again. The workspace terminal is shared."
+    ));
+  }
   if (session) return acct(`pin ${profile} ${agent} ${session}`);
   if (t.kind === "workspace") return acct(`use ${profile} ${agent} ${q(t.path)}`);
 
@@ -141,12 +169,12 @@ export function applyToWorkspace(
   profile: string
 ): Promise<string> {
   const t = state.target;
-  if (t.kind !== "workspace") {
+  if (t.kind !== "workspace" || !canChoose(state, agent)) {
     return Promise.reject(new Error("no workspace in view"));
   }
   const session = sessionOf(state, agent);
   const unpinned = session
-    ? acct(`unpin ${agent} ${session}`).catch(() => "")
+    ? acct(`unpin ${agent} ${session}`)
     : Promise.resolve("");
   return unpinned.then(() => acct(`use ${profile} ${agent} ${q(t.path)}`));
 }

@@ -69,6 +69,20 @@ Tauri development namespace). The Electron app and data directory still use
 `com.conductor.app.hats`. Unknown native server versions fail closed rather
 than risk using production credentials. Shared mode retains the vendor's
 original signed native server and namespace instead.
+The separately vendor-signed runtime and SQLite library retain their original
+matching signatures. Rebuilds verify both against the pinned official release.
+An older isolated cache with mismatched code is repaired using only the
+verified runtime and SQLite binaries for that exact runner version. Quit the
+copy first; linked or in-use caches are refused. Logs, databases, other runner
+versions, stock data and credentials are not modified. `hats verify` also
+checks the initialized isolated runner cache, but does not claim a running
+process or authenticated session. CI exercises both a clean first launch and
+an upgrade with a deliberately mismatched cached library, preserving the
+vendor-created database and existing log. On an isolated signed-out copy, CI
+also clicks the vendor's normal Sign up button and checks the browser handoff
+state without creating an account, completing sign-in, or collecting tokens.
+Actual authenticated use remains a separate acceptance test.
+
 Electron re-signing does not clear, copy, unlock or change Keychain items.
 The legacy reset-keychain command refuses Electron bundles. If an older
 isolated beta asks for access to `com.conductor.app.production.settings`,

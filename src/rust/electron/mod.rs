@@ -7,6 +7,7 @@ mod identity;
 mod mode;
 mod native_keychain;
 mod native_keychain_layout;
+mod runner;
 mod scope;
 mod scripts;
 mod shared_layout;
@@ -229,6 +230,15 @@ pub fn verify(app: &Path) -> Result<(), String> {
     crate::sign::verify_electron(app)?;
     println!("    Electron identity, ASAR SHA-256 hashes and signature valid");
     println!("    data mode: {}", mode.name());
+    Ok(())
+}
+
+/// Verify the installed bundle and its extracted cache without changing either.
+pub fn verify_installed(app: &Path) -> Result<(), String> {
+    verify(app)?;
+    if current_mode(app)? == DataMode::Isolated {
+        runner::verify_isolated_cache()?;
+    }
     Ok(())
 }
 

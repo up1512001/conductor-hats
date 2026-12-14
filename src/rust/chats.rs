@@ -43,21 +43,20 @@ struct Wire<'a> {
 ///
 /// `is_hidden` covers the chats Conductor keeps but does not show, which would
 /// otherwise pad the list with rows nobody recognises.
-const CHATS: &str = "select w.directory_name, w.workspace_path, s.id, \
+const CHATS: &str = "select w.directory_name, coalesce(w.hats_path,''), s.id, \
      coalesce(nullif(s.claude_session_id,''), s.id), coalesce(s.agent_type,'claude'), \
      coalesce(s.status,''), coalesce(s.unread_count,0), \
      replace(coalesce(nullif(s.title,''),'Untitled'), '|', ' '), \
      coalesce(s.context_used_percent,0) \
-   from hats_sessions s join hats_workspaces w on w.hats_id = s.hats_workspace_id \
+   from hats_sessions s join hats_paths w on w.hats_id = s.hats_workspace_id \
    where w.state != 'archived' and coalesce(s.is_hidden,0) = 0 \
-     and w.workspace_path is not null \
    order by s.updated_at desc";
 
 /// Newer presentation fields are optional because hats also reads older and
 /// copied Conductor databases. A failed detailed query falls back to `CHATS`,
 /// which is why `created_at` is only ordered on here: a database old enough to
 /// lack it still lists its chats, just in last-activity order.
-pub(crate) const CHATS_DETAIL: &str = "select w.directory_name, w.workspace_path, s.id, \
+pub(crate) const CHATS_DETAIL: &str = "select w.directory_name, coalesce(w.hats_path,''), s.id, \
      coalesce(nullif(s.claude_session_id,''), s.id), coalesce(s.agent_type,'claude'), \
      coalesce(s.status,''), coalesce(s.unread_count,0), \
      replace(coalesce(nullif(s.title,''),'Untitled'), '|', ' '), \
@@ -69,10 +68,9 @@ pub(crate) const CHATS_DETAIL: &str = "select w.directory_name, w.workspace_path
      coalesce(s.agent_personality,''), coalesce(s.fast_mode,0), coalesce(s.updated_at,''), \
      w.hats_id, coalesce(w.hats_group_id,''), coalesce(r.name,''), coalesce(r.root_path,''), \
      replace(coalesce(nullif(w.workspace_name,''),nullif(w.branch,''),w.directory_name),'|',' ') \
-   from hats_sessions s join hats_workspaces w on w.hats_id = s.hats_workspace_id \
+   from hats_sessions s join hats_paths w on w.hats_id = s.hats_workspace_id \
    left join hats_groups r on r.id = w.hats_group_id \
    where w.state != 'archived' and coalesce(s.is_hidden,0) = 0 \
-     and w.workspace_path is not null \
    order by w.created_at desc, s.created_at asc";
 
 pub struct Chat {
@@ -190,7 +188,7 @@ fn fill_next(chats: &mut [Chat]) {
     let mut known: std::collections::HashMap<(String, String), String> =
         std::collections::HashMap::new();
     for chat in chats.iter_mut() {
-        if !chat.next.is_empty() {
+        if !chat.next.is_empty() || chat.path.is_empty() {
             continue;
         }
         let key = (chat.agent.clone(), chat.path.clone());

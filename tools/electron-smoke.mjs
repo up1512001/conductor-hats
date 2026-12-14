@@ -33,6 +33,20 @@ console.log(
       }
       throw new Error("Hats Electron smoke: " + description);
     };
+    const assertHealthy = () => {
+      const text = document.body?.innerText || "";
+      const fatal = [
+        "Part of Conductor stopped unexpectedly",
+        "Failed to start agents",
+        "The runner exited during startup",
+        "Failed to start authentication",
+        "Authentication failed",
+        "Couldn't start sign-in",
+      ];
+      if (fatal.some(message => text.includes(message))) {
+        throw new Error("Hats Electron smoke: native startup or authentication error is visible");
+      }
+    };
     await stage("bridge-ok");
     await until(() => window.__conductorHats &&
       document.querySelector('script[src="/hats-panel.js"]') &&
@@ -42,6 +56,7 @@ console.log(
     if (!!document.querySelector('meta[name="hats-data-mode"][content="shared"]') !== (mode === "shared")) {
       throw new Error("Hats Electron smoke: wrong data mode marker");
     }
+    assertHealthy();
     await stage("panel-loaded");
     const trigger = await until(() => {
       const node = document.getElementById("cma-toolbar-btn") ||
@@ -101,6 +116,25 @@ console.log(
       return view?.querySelector(".cma-title")?.textContent.includes("Mobile access") &&
         view.textContent.includes("Open a workspace");
     }, 10000, "signed-out mobile access view missing");
+    assertHealthy();
+    if (mode === "isolated") {
+      const signup = await until(() => {
+        assertHealthy();
+        return Array.from(document.querySelectorAll("button")).find(node =>
+          !node.disabled && node.getClientRects().length > 0 &&
+          node.innerText.trim() === "Sign up"
+        );
+      }, 30000, "vendor sign-up button unavailable");
+      await stage("signup-starting");
+      signup.click();
+      await until(() => {
+        assertHealthy();
+        return document.body?.innerText.includes("Finish signing in");
+      }, 30000, "vendor authentication did not reach the browser handoff state");
+      await stage("signup-start-ok");
+      await wait(2000);
+      assertHealthy();
+    }
     await stage("hats-electron-smoke-ok");
   }).toString() + ")(" + JSON.stringify(marker) + "," + JSON.stringify(mode) + ").catch(error => console.error(error));"
 );

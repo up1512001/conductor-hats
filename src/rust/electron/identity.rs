@@ -38,8 +38,13 @@ function __hatsCheckCopyData(data) {
       current = path.join(current, part);
       check(current, true);
     }
-    for (const name of ["electron", "electron-shared", "agent-binaries"]) {
+    for (const name of ["electron", "electron-shared", "agent-binaries", "runners"]) {
       check(path.join(data, name), true);
+    }
+    const runner = path.join(data, "runners", __hatsRunnerVersion);
+    check(runner, true);
+    for (const name of ["conductor-runtime", "libsqlite3.dylib", "runner.log"]) {
+      check(path.join(runner, name), false);
     }
     for (const name of ["conductor.db", "conductor.db-wal", "conductor.db-shm",
                         "conductor.db-journal", "settings-cache.json"]) {
@@ -72,7 +77,8 @@ pub fn rewrite(main: &str) -> Result<String, String> {
     /* The settings cache is constructed before the native server creates its
      * directories. Initialize only this isolated copy's data directory. */
     let setup = format!(
-        "{paths_anchor}\nconst __hatsCopyFs = require(\"node:fs\");\n{DATA_GUARD}\n__hatsCheckCopyData(paths.appData);\n__hatsCopyFs.mkdirSync(paths.appData, {{ recursive: true, mode: 0o700 }});\n"
+        "{paths_anchor}\nconst __hatsCopyFs = require(\"node:fs\");\nconst __hatsRunnerVersion = {:?};\n{DATA_GUARD}\n__hatsCheckCopyData(paths.appData);\n__hatsCopyFs.mkdirSync(paths.appData, {{ recursive: true, mode: 0o700 }});\n",
+        super::runner::VERSION
     );
     Ok(main
         .replacen(anchor, &code, 1)
@@ -93,6 +99,14 @@ mod tests {
         assert!(patched.contains("__hatsCopyFs.mkdirSync(paths.appData"));
         assert!(patched.contains("isSymbolicLink()"));
         assert!(verify(&patched).is_ok());
+        let legacy = patched.replace(
+            &format!(
+                "const __hatsRunnerVersion = {:?};",
+                super::super::runner::VERSION
+            ),
+            "",
+        );
+        assert!(verify(&legacy).is_ok());
         assert!(verify(
             &patched.replace("https://updates.invalid/hats-copy", "https://example.com")
         )

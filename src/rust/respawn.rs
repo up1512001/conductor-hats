@@ -132,7 +132,7 @@ fn status(agent: &str, session: &str, workspace: &str) -> Vec<String> {
         return Vec::new();
     }
     let sql = format!(
-        "select s.status, w.workspace_path from hats_sessions s join hats_workspaces w on w.hats_id = s.hats_workspace_id \
+        "select s.status, w.hats_path from hats_sessions s join hats_paths w on w.hats_id = s.hats_workspace_id \
          where s.agent_type = '{agent}' and (s.id = '{session}' or s.claude_session_id = '{session}')"
     );
     places::databases()
@@ -217,12 +217,16 @@ pub fn move_workspace(agent: &str, profile: &str, dir: &std::path::Path) -> usiz
         if same(&run.config, &want) {
             continue;
         }
-        match crate::session::pinned(agent, &run.session) {
+        let Ok(named) = crate::chat_target::canonical(agent, &run.session) else {
+            continue;
+        };
+        let session = named.as_deref().unwrap_or(&run.session);
+        match crate::session::pinned(agent, session) {
             Some(other) if other != profile => continue,
             _ => {}
         }
         if (idle(agent, &run.session, &run.workspace) && stop(&[run.pid]))
-            || wait_detached(agent, profile, &run.session, &run.workspace)
+            || wait_detached(agent, profile, session, &run.workspace)
         {
             moving += 1;
         }

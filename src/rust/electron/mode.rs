@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use super::{identity, is_app, native_keychain, open_checked, shared_layout, MAIN};
+use super::{identity, is_app, native_keychain, open_checked, runner, shared_layout, MAIN};
 
 pub const SHARED_META: &str = "<meta name=\"hats-data-mode\" content=\"shared\">";
 
@@ -31,6 +31,13 @@ pub(super) fn from_main(main: &str) -> DataMode {
 
 pub(super) fn verify(app: &Path, main: &str) -> Result<DataMode, String> {
     identity::verify(main)?;
+    if !main.contains(&format!(
+        "const __hatsRunnerVersion = {:?};",
+        runner::VERSION
+    )) {
+        return Err("old Electron runner guard; run hats repatch without --keep-app".into());
+    }
+    runner::verify(app)?;
     let mode = from_main(main);
     if mode == DataMode::Shared {
         shared_layout::verify_native(app, main)?;
